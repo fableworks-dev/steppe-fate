@@ -17706,4 +17706,31 @@ function v87fire(P,y){
     return r;
   };
 })();
+/* ===== v64b: 약탈혼 신부의 부족을 한 사건 안에서 하나로 고정 =====
+   기존 v64Scene 은 장면을 만들 때 신부의 부족(tb)을 한 번 뽑아 본문과 사건 기록에 쓰고, 「아내로 삼는다」를 고르면 v64Take 가 v64Tribe 를 다시 뽑아
+   인물 데이터(w.tribe)에 저장해, 평시 경로의 약 86%에서 사건 기록과 가계도의 출신이 달랐다.
+   기존 코드는 고치지 않고 v64Scene·v64Tribe 를 감싼다: 장면이 만들어질 때 뽑힌 값을 기억해 두었다가, 그 장면의 「아내로 삼는다」를 처리하는 동안 v64Tribe 가 같은 값을 돌려주게 한다.
+   - 난수 소비는 그대로다(고정하는 동안에도 원래 v64Tribe 를 한 번 불러 값만 버린다). 그래서 확률·이후 진행은 바뀌지 않는다.
+   - 다른 호출(독립 이벤트·전쟁 사건의 장면 생성)에서는 동작이 이전과 같다. 이미 만들어진 인물의 부족은 건드리지 않는다. */
+let v64pinMode=null; /* {cap:true,t} 장면 생성 중 값 기억 · {pin:true,t} 혼인 처리 중 고정 */
+const v64TribeBase=v64Tribe;
+v64Tribe=function(P,src){
+  const m=v64pinMode,t=v64TribeBase.apply(this,arguments);
+  if(m&&m.pin)return m.t; /* 원래 함수는 위에서 이미 한 번 불렀다(난수 소비 유지) */
+  if(m&&m.cap&&m.t===undefined)m.t=t;
+  return t;
+};
+const v64SceneBase=v64Scene;
+v64Scene=function(P,src){
+  const m={cap:true,t:undefined},prev=v64pinMode;let s;
+  v64pinMode=m;try{s=v64SceneBase.apply(this,arguments);}finally{v64pinMode=prev;}
+  try{
+    const o=s&&s.opts&&s.opts.find(x=>x&&x.t==='아내로 삼는다');
+    if(o&&typeof o.fn==='function'&&!o.v64pin&&m.t!==undefined){
+      const f=o.fn,tb=m.t;o.v64pin=1;
+      o.fn=function(){const p=v64pinMode;v64pinMode={pin:true,t:tb};try{return f.apply(this,arguments);}finally{v64pinMode=p;}};
+    }
+  }catch(e){}
+  return s;
+};
 </script>
