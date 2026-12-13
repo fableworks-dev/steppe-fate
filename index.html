@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <title>초원의 인연</title>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -659,7 +660,7 @@ function nextScene(){
   while(G.q.length){
     const s=G.q.shift();const sc2=typeof s==='function'?s():s;
     if(!sc2)continue;
-    if(sc2.kin&&!sibReach(sc2.kin))continue; if(sc2.vis&&!wedVisitLive(sc2.vis))continue; /* 혼인한 가족의 방문 장면: 기다리는 사이 사망·소식 끊김·헤어짐이 있으면 건너뜀 */ /* 대기열에서 기다리는 사이 연락이 끊긴 가족과의 직접 만남 장면은 건너뜀 */
+    if(sc2.kin&&!sibReach(sc2.kin))continue; if(sc2.vis&&!wedVisitLive(sc2.vis))continue; if(sc2.slv&&!slv(P))continue; if(sc2.live&&!sc2.live())continue; /* 경쟁자 장면: 기다리는 사이 상대가 세상을 떠났거나 멀어졌거나 관계가 끝났으면 건너뜀 */ /* 노예 일상 장면: 기다리는 사이 해방·혼인 등으로 신분이 풀리거나 주인 기록이 사라졌으면 건너뜀 */ /* 혼인한 가족의 방문 장면: 기다리는 사이 사망·소식 끊김·헤어짐이 있으면 건너뜀 */ /* 대기열에서 기다리는 사이 연락이 끊긴 가족과의 직접 만남 장면은 건너뜀 */
     G.scene=sc2;return;
   }
   focusScene();
@@ -1284,8 +1285,8 @@ E('s_conscript',3,P=>P.subject&&P.pol!=='mongol'&&!P.female&&P.age>=16&&P.age<=4
   {t:'뇌물을 써서 빠진다',fn:()=>{if(P.wealth>=10){fx({wealth:-10,fame:-1});return '관리의 소매 속으로 은을 슬며시 밀어 넣자, 명단에서 당신의 이름이 지워졌다.';}fx({fame:-3});return '뇌물로 쓸 돈이 없어 결국 줄에 끼어 끌려갔다. 그래도 목숨은 건졌다.';}}
 ],'점령 이후'));
 E('s_tax',3,P=>P.subject&&P.pol!=='mongol'&&P.age>=16&&free(P)&&P.status!=='captive',P=>sc('몽골의 세금','몽골이 호구를 조사해 세금과 공물을 부과했다. 유목의 풍습대로 아주 단호하다. 부족하면 가족을 팔아서라도 채워야 한다.',[
-  {t:'세금을 낸다',fn:()=>{fx({wealth:-8});return '허리가 휘었지만 바치라는 대로 바쳤다. 일단 평화로웠다.';}},
-  {t:'재산을 숨긴다',fn:()=>{if(chance(.55)){fx({wealth:-2,wit:2});return '밭과 가축 일부를 숨겨 두었다. 들키지 않았다.';}fx({wealth:-14,hp:-8,fame:-3});return '숨긴 것이 발각되어 두 배의 벌금을 물고 매질까지 당했다.';}}
+  {t:'세금을 낸다',fn:()=>{v82r('s_tax','paid');fx({wealth:-8});return '허리가 휘었지만 바치라는 대로 바쳤다. 일단 평화로웠다.';}},
+  {t:'재산을 숨긴다',fn:()=>{if(chance(.55)){v82r('s_tax','hide',1);fx({wealth:-2,wit:2});return '밭과 가축 일부를 숨겨 두었다. 들키지 않았다.';}v82r('s_tax','hide',0);fx({wealth:-14,hp:-8,fame:-3});return '숨긴 것이 발각되어 두 배의 벌금을 물고 매질까지 당했다.';}}
 ],'점령 이후'));
 E('s_collab',2.5,P=>P.subject&&P.pol!=='mongol'&&P.sk.know+P.sk.wit>=65&&free(P)&&P.job!=='admin'&&P.job!=='interp',P=>sc('몽골 관리의 제안','몽골 다루가치가 당신의 능력을 알아보고 통치를 도와 달라고 권한다. 동포들은 협력자를 곱게 보지 않을 것이다.',[
   {t:'제안을 받아들인다',sub:'출셋길이지만 동포의 원성이 따른다',fn:()=>{setJob(P.sk.know>=P.sk.wit?'admin':'interp',1);fx({fame:-4,wealth:10,wit:3});
@@ -2411,9 +2412,9 @@ E('j_ar_guild',3,P=>P.job==='artisan',P=>sc('장인들의 모임','같은 일을
   {t:'정직한 값을 유지한다',fn:()=>{fx({fame:4,wealth:-1});return '손님들이 정직한 장인이라며 일부러 찾아왔다.';}}
 ],'공방'));
 E('j_m_toll',3,P=>P.job==='merchant',P=>sc('통행세','국경을 넘는 길목에서 관리가 높은 통행세를 요구한다. 상단의 이익이 걸려 있다.',[
-  {t:'세금을 내고 정식으로 지난다',fn:()=>{fx({wealth:-4,fame:1});return '세금을 내고 통행증을 받았다. 이익은 줄었지만 안전했다.';}},
-  {t:'관리에게 따로 뇌물을 준다',fn:()=>{fx({wealth:-2,wit:2});return '뇌물을 주자 통행세를 절반으로 깎아 주었다.';}},
-  {t:'샛길로 돌아간다',fn:()=>{if(roll(.5,P.sk.wit,P.sk.ride)){fx({wealth:3,ride:2});return '샛길로 무사히 통과해 세금을 아꼈다.';}fx({wealth:-8,hp:-4});return '샛길에서 도적을 만나 물건을 잃었다.';}}
+  {t:'세금을 내고 정식으로 지난다',fn:()=>{v82r('j_m_toll','paid');fx({wealth:-4,fame:1});return '세금을 내고 통행증을 받았다. 이익은 줄었지만 안전했다.';}},
+  {t:'관리에게 따로 뇌물을 준다',fn:()=>{v82r('j_m_toll','deal',1);fx({wealth:-2,wit:2});return '뇌물을 주자 통행세를 절반으로 깎아 주었다.';}},
+  {t:'샛길로 돌아간다',fn:()=>{if(roll(.5,P.sk.wit,P.sk.ride)){v82r('j_m_toll','hide',1);fx({wealth:3,ride:2});return '샛길로 무사히 통과해 세금을 아꼈다.';}fx({wealth:-8,hp:-4});return '샛길에서 도적을 만나 물건을 잃었다.';}}
 ],'장사'));
 E('j_l_guest',3,P=>P.job==='lord'&&P.age>=15&&(P.lv<1||v9leadOk(P)),P=>sc('귀한 손님','먼 나라의 사신이 영지를 지나다 묵어 가겠다고 한다. 어떻게 대접할 것인가.',[
   {t:'양을 잡아 크게 대접한다',fn:()=>{fx({wealth:-6,fame:5,wit:2});return '사신이 흡족해하며 선물과 소식을 남겼다. 영지의 이름이 먼 곳까지 알려졌다.';}},
@@ -2839,7 +2840,7 @@ function warStartLog(kind,attacker,place,note){
     return s;
   };
 }
-const planSceneLive=sc=>!sc||((!sc.kin||sibReach(sc.kin))&&(!sc.vis||wedVisitLive(sc.vis)));
+const planSceneLive=sc=>!sc||((!sc.kin||sibReach(sc.kin))&&(!sc.vis||wedVisitLive(sc.vis))&&(!sc.slv||slv(P))&&(!sc.live||sc.live()));
 /* ===== v5: 혼인·부족 규칙, 안다, 시녀 진로, 연중 일정표 루프 ===== */
 
 /* ----- 이름 확장 ----- */
@@ -4501,13 +4502,13 @@ v9var('f_harvest','c_harvest',P=>V7CG(P)!=='steppe'&&v7nf(P)&&P.age>=14&&P.job==
 /* --- tax (선택) : 몽골 지배 전에도 일어나는 세금 징수. 기존 '몽골의 세금'(s_tax)은 복속 이후 한정이라 독립 이벤트 --- */
 v9ask('c_tax',0.8,P=>V7CG(P)!=='steppe'&&v7nf(P)&&P.age>=18&&(P.job==='herder'||P.job==='artisan'||P.job==='merchant'||(!P.job&&P.female)),P=>{
   return v7sc('세금 징수','관리가 세금과 부역을 거두러 왔다. 올해는 형편이 넉넉하지 않다.',[
-    {t:'정해진 대로 성실히 납부한다',fn:()=>{fx({wealth:-6});return '정해진 세금을 모두 냈다. 형편이 빠듯해졌으나 걱정할 일은 없었다.';}},
+    {t:'정해진 대로 성실히 납부한다',fn:()=>{v82r('c_tax','paid');fx({wealth:-6});return '정해진 세금을 모두 냈다. 형편이 빠듯해졌으나 걱정할 일은 없었다.';}},
     {t:'관리에게 약간의 뇌물을 주고 조정을 부탁한다',sub:'처세가 높을수록 성공한다',fn:()=>{
-      if(v7roll(v7odds(['social'],.3,170))){fx({wealth:-2});return '약간의 사례로 관리가 눈감아 주었다. 부담이 절반으로 줄었다.';}
-      fx({wealth:-8});return '뇌물이 먹히지 않아 오히려 눈 밖에 났다. 세금은 그대로였다.';}},
+      if(v7roll(v7odds(['social'],.3,170))){v82r('c_tax','deal',1);fx({wealth:-2});return '약간의 사례로 관리가 눈감아 주었다. 부담이 절반으로 줄었다.';}
+      v82r('c_tax','deal',0);fx({wealth:-8});return '뇌물이 먹히지 않아 오히려 눈 밖에 났다. 세금은 그대로였다.';}},
     {t:'숨길 수 있는 만큼 숨긴다',sub:'들키면 큰 벌을 받는다',fn:()=>{
-      if(v7roll(.45)){fx({wealth:2});return '숨기는 데 성공했다. 가슴을 졸였지만 살림은 덜 상했다.';}
-      fx({wealth:-12,hp:-8,fame:-3});return '들통이 나 벌금과 곤장을 맞았다. 한동안 몸져누웠다.';}}
+      if(v7roll(.45)){v82r('c_tax','hide',1);fx({wealth:2});return '숨기는 데 성공했다. 가슴을 졸였지만 살림은 덜 상했다.';}
+      v82r('c_tax','hide',0);fx({wealth:-12,hp:-8,fame:-3});return '들통이 나 벌금과 곤장을 맞았다. 한동안 몸져누웠다.';}}
   ],'세금');
 },{cool:3});
 
@@ -6616,9 +6617,9 @@ v9ask('t_rival_meet',0.5,P=>t2ok(P)&&P.age>=12&&P.age<=55&&t2act(P,'rival').leng
   const c=t2person(P),n=c.name;t2mark(P);
   return v7sc('겨루는 상대',`${n}(${c.age}세)이(가) 사사건건 {me}와(과) 솜씨를 견주려 든다. 누가 낫느냐는 말이 주변에서도 오간다.`,[
     {t:'정정당당히 겨룬다',sub:'경쟁 관계가 생긴다',fn:()=>{
-      t2add(P,'rival',c,ri(25,40));
-      if(v7roll(v7odds(['wit'],.45,200))){fx({fame:3,wit:1});return `${n}와(과)의 겨루기에서 앞섰다. ${n}은(는) 분한 얼굴로 다음을 벼른다.`;}
-      fx({fame:-1,wit:2});return `${n}에게 한 수 졌다. 분했지만 배운 것이 있었다. 다음에는 다를 것이다.`;}},
+      const rt=t2add(P,'rival',c,ri(25,40));v81rec(rt,'meet');
+      if(v7roll(v7odds(['wit'],.45,200))){v81res(rt,'won');fx({fame:3,wit:1});return `${n}와(과)의 겨루기에서 앞섰다. ${n}은(는) 분한 얼굴로 다음을 벼른다.`;}
+      v81res(rt,'lost');fx({fame:-1,wit:2});return `${n}에게 한 수 졌다. 분했지만 배운 것이 있었다. 다음에는 다를 것이다.`;}},
     {t:'상대하지 않고 제 길을 간다',fn:()=>{fx({wit:1});return '겨루기에 응하지 않았다. 말이 한동안 돌았지만 곧 잠잠해졌다.';}}
   ],'경쟁');
 },{cool:6});
@@ -6649,7 +6650,7 @@ v9ask('t_friend_quarrel',0.9,P=>t2ok(P)&&P.age>=9&&!!t2friend(P,t=>t.bond>=15),P
     {t:'한동안 거리를 두고 지켜본다',fn:()=>{tieBond(t,-3);t.cold=P.year;return `${n}와(과) 한동안 말을 섞지 않았다. 서먹함이 남았다.`;}},
     {t:'자존심을 세우며 물러서지 않는다',sub:'사이가 크게 나빠질 수 있다',fn:()=>{
       tieBond(t,-10);t.cold=P.year;
-      if(t.bond<15&&chance(.35)){tieAdd(P,'rival',t,{bond:25,at:t.at});return `${n}와(과) 크게 다투었다. 이제는 서로를 마주칠 때마다 날이 선다.`;}
+      if(t.bond<15&&chance(.35)){const rt=tieAdd(P,'rival',t,{bond:25,at:t.at});v81rec(rt,'quarrel',t);return `${n}와(과) 크게 다투었다. 이제는 서로를 마주칠 때마다 날이 선다.`;}
       return `${n}와(과) 크게 다투었다. 한쪽도 물러서지 않았다.`;}}
   ];
   if(t.bond<=25)opts.push({t:'이쯤에서 관계를 정리한다',sub:'기록은 남지만 소식이 끊긴다',fn:()=>{t.cut=true;t.cutY=P.year;t.cutWhy='갈등';t.bond=Math.min(t.bond,10);return `${n}와(과) 더는 가까이 지내지 않기로 했다. 한때의 정이 오래 마음에 남았다.`;}});
@@ -10347,6 +10348,14 @@ title();
    - 확인 여부: localStorage 'tengri_updlog_seen'(기존 저장 키와 별도)에 마지막으로 확인한 기록의 id를 저장한다.
      id 가 그보다 큰 기록이 있으면 NEW 를 보여 준다. 저장소를 못 쓰는 환경에서는 새로고침 전까지만 유지된다. */
 const UPDATE_LOG=[
+  {id:'2026/12/13',date:'2026/12/13',title:'12/13 업데이트',lead:'아래와 같이 나의 선택이 훗날의 인생 전개에 영향을 끼칩니다.',sections:[
+    {h:'새로운 콘텐츠',items:[
+      '인연과 경쟁자의 재회',
+      '세금과 공납의 후일담',
+      '관직과 직업의 인연',
+      '초원 생활의 후일담'
+    ]}
+  ]},
   {id:'2026/11/19',date:'2026/11/19',title:'11/19 업데이트',sections:[
     {h:'새로운 콘텐츠',items:[
       '부모님의 재혼과 의붓부모 이벤트 추가',
@@ -10451,6 +10460,7 @@ function v42Style(){
 #updModal .ent+.ent{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 #updModal h2{margin:0;font-size:18px;font-weight:700;color:var(--gold)}
 #updModal .dt{margin:3px 0 12px;font-size:12.5px;color:var(--dim)}
+#updModal .lead{margin:0 0 12px;font-size:14.5px;line-height:1.6;color:var(--ink)}
 #updModal h3{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--ink)}
 #updModal ul{margin:0;padding-left:18px}
 #updModal li{margin:4px 0;font-size:14.5px;line-height:1.6;color:var(--ink)}
@@ -10469,7 +10479,7 @@ function v42Key(e){if(e.key==='Escape')v42Close();}
 function v42Open(){
   v42Style();if(document.getElementById('updModal'))return;
   const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const one=e=>`<div class="ent"><h2>${x(e.title)}</h2><div class="dt">${x(e.date)}</div>${e.sections.map(s=>`<h3>${x(s.h)}</h3><ul>${s.items.map(i=>`<li>${x(i)}</li>`).join('')}</ul>`).join('')}</div>`;
+  const one=e=>`<div class="ent"><h2>${x(e.title)}</h2><div class="dt">${x(e.date)}</div>${e.lead?`<p class="lead">${x(e.lead)}</p>`:''}${e.sections.map(s=>`<h3>${x(s.h)}</h3><ul>${s.items.map(i=>`<li>${x(i)}</li>`).join('')}</ul>`).join('')}</div>`;
   const srt=UPDATE_LOG.slice().sort((a,b)=>a.id<b.id?1:a.id>b.id?-1:0),fold=srt.length>=V42_FOLD_AT;
   const ents=(fold?srt.slice(0,V42_SHOW):srt).map(one).join('')+(fold?`<div id="updOld" hidden>${srt.slice(V42_SHOW).map(one).join('')}</div><button class="btn more" id="updMore" type="button" aria-expanded="false">이전 업데이트 더보기</button>`:'');
   const m=document.createElement('div');m.id='updModal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','업데이트 기록');
@@ -12336,8 +12346,8 @@ v9ask('v60_tax_share',1.5,P=>v60free(P)&&P.rank<=2&&P.age>=25&&!P.flags.retired&
   const text=st?'올해 부락에 할당된 공물이 다 채워지지 않았다. 몇 집이 가축을 잃어 몫을 내지 못했고, 부락의 어른이 남은 집들에 그 부족분을 나누어 지자고 한다.'
     :'올해 마을에 할당된 세액이 다 채워지지 않았다. 몇 집이 흉작과 빚으로 몫을 내지 못했고, 마을 어른이 남은 집들에 그 부족분을 나누어 지자고 한다.';
   return v7sc('나누어 지는 세금',text,[
-    {t:'제 몫보다 더 내어 부족분을 거든다',sub:'재산 −, 명성 +',fn:()=>{fx({wealth:-5,fame:3});return v7RN('{me}은(는) 제 몫 외에 부족분의 일부를 더 냈다. 살림은 빠듯해졌으나 이웃들이 그 일을 오래 기억했다.');}},
-    {t:'정해진 제 몫만 낸다',sub:'원망은 없으나 이웃이 서운해한다',fn:()=>{fx({fame:-1});return v7RN('{me}은(는) 제 몫만 냈다. 규정을 어긴 것은 아니었으나 몫을 못 낸 집들의 눈길이 서운해 보였다.');}},
+    {t:'제 몫보다 더 내어 부족분을 거든다',sub:'재산 −, 명성 +',fn:()=>{v82r('v60_tax_share','paid');fx({wealth:-5,fame:3});return v7RN('{me}은(는) 제 몫 외에 부족분의 일부를 더 냈다. 살림은 빠듯해졌으나 이웃들이 그 일을 오래 기억했다.');}},
+    {t:'정해진 제 몫만 낸다',sub:'원망은 없으나 이웃이 서운해한다',fn:()=>{v82r('v60_tax_share','paid');fx({fame:-1});return v7RN('{me}은(는) 제 몫만 냈다. 규정을 어긴 것은 아니었으나 몫을 못 낸 집들의 눈길이 서운해 보였다.');}},
     {t:'몫을 못 낸 이웃의 사정을 관에 알린다',sub:'재산 +, 평판 위험',fn:()=>{
       if(v7roll(.55)){fx({wealth:3,fame:-4});return v7RN('{me}이(가) 사정을 알린 덕에 부담이 덜어졌지만, 이웃을 고자질했다는 눈총을 피할 수 없었다.');}
       fx({wealth:-3,fame:-6});return v7RN('{me}이(가) 알린 일은 도리어 관의 독촉을 키웠다. 부담은 줄지 않았고 이웃들과의 사이만 멀어졌다.');}}
@@ -13767,9 +13777,9 @@ v9ask('so_flood',1.3,P=>P.pol==='song'&&soRiver(P)&&soPeace(P)&&P.age>=14&&v7nf(
 /* 부역과 세금 */
 v9ask('so_corvee',1.4,P=>P.pol==='song'&&P.year>=1195&&soPeace(P)&&P.age>=18&&v7nf(P)&&free(P)&&P.rank<=2,P=>
   v7sc('부역 징발','관아에서 올해 부역을 정한다는 방이 붙었다. 땅이 많은 집은 돈으로 면할 수 있지만, 가난한 집은 몸으로 때워야 한다. 마을은 누구 몫이 더 큰지를 두고 시끄럽다.',[
-    {t:'몸으로 때운다',sub:'고되지만 재물은 지킨다',fn:()=>{fx({hp:-ri(2,5),fame:1});return '관아의 일을 거들며 몇 달을 보냈다. 몸은 상했지만 곳간은 그대로였다.';}},
-    {t:'돈을 내고 면한다',sub:'재물 −',fn:()=>{fx({wealth:-ri(3,7)});return '돈을 내고 부역을 면했다. 집안일은 거를 수 있었다.';}},
-    {t:'아전에게 줄을 대어 몫을 줄인다',sub:'뇌물, 들키면 위험',fn:()=>{if(v7roll(.5,P.sk.wit)){fx({wealth:-ri(1,3)});return '아전이 못 본 척해 주었다. 몫이 크게 줄었다.';}fx({wealth:-ri(8,14),fame:-3});return '일이 들통나 곱절로 물어내야 했다. 이웃의 입방아도 피할 수 없었다.';}}
+    {t:'몸으로 때운다',sub:'고되지만 재물은 지킨다',fn:()=>{v82r('so_corvee','paid');fx({hp:-ri(2,5),fame:1});return '관아의 일을 거들며 몇 달을 보냈다. 몸은 상했지만 곳간은 그대로였다.';}},
+    {t:'돈을 내고 면한다',sub:'재물 −',fn:()=>{v82r('so_corvee','paid');fx({wealth:-ri(3,7)});return '돈을 내고 부역을 면했다. 집안일은 거를 수 있었다.';}},
+    {t:'아전에게 줄을 대어 몫을 줄인다',sub:'뇌물, 들키면 위험',fn:()=>{if(v7roll(.5,P.sk.wit)){v82r('so_corvee','deal',1);fx({wealth:-ri(1,3)});return '아전이 못 본 척해 주었다. 몫이 크게 줄었다.';}v82r('so_corvee','deal',0);fx({wealth:-ri(8,14),fame:-3});return '일이 들통나 곱절로 물어내야 했다. 이웃의 입방아도 피할 수 없었다.';}}
   ],'세금'),{cool:8});
 /* 혼담: 중매와 예물 */
 v9ask('so_match',1.1,P=>P.pol==='song'&&soPeace(P)&&P.age>=16&&P.age<=30&&!P.spouse&&v7nf(P)&&free(P)&&!P.done.so_match,P=>{
@@ -13882,9 +13892,9 @@ v9ask('mg_foal',1.4,P=>MG(P)&&P.age>=9&&P.age<=16&&v7nf(P),P=>
   ],'성장'),{cool:20});
 v9ask('mg_paiza',1.3,P=>MG(P)&&P.year>=1220&&P.age>=18&&v7nf(P)&&free(P),P=>
   v7sc('패찰을 든 사신','패찰(파이자)을 든 사신 일행이 말을 몰아 도착했다. 역참을 통해 길을 가는 중이라며 말 여러 필과 먹을 것을 요구한다. 거절하기도, 모두 내주기도 쉽지 않다.',[
-    {t:'말과 음식을 내놓는다',sub:'재물 −, 평판 +',fn:()=>{fx({wealth:-ri(2,6),fame:ri(2,4)});return '말과 음식을 넉넉히 내놓았다. 사신은 만족해 하며 길을 서둘렀다.';}},
-    {t:'일부만 내고 사정을 말한다',sub:'처세가 필요하다',fn:()=>{if(v7roll(.4,P.sk.wit)){fx({wealth:-ri(1,3),wit:1});return '사정을 설명하자 사신은 몫을 줄여 받았다.';}fx({wealth:-ri(5,9),fame:-2});return '사신은 불쾌해 하며 더 많이 가져갔다.';}},
-    {t:'가축을 풀 속에 숨긴다',sub:'들키면 큰 벌을 받는다',fn:()=>{if(v7roll(.5)){fx({wealth:-ri(0,2)});return '말 몇 마리를 계곡으로 몰아 숨겼다. 사신은 알아채지 못했다.';}fx({wealth:-ri(10,16),fame:-3});return '숨긴 것이 드러나 곱절로 물어내야 했다.';}}
+    {t:'말과 음식을 내놓는다',sub:'재물 −, 평판 +',fn:()=>{v82r('mg_paiza','paid');fx({wealth:-ri(2,6),fame:ri(2,4)});return '말과 음식을 넉넉히 내놓았다. 사신은 만족해 하며 길을 서둘렀다.';}},
+    {t:'일부만 내고 사정을 말한다',sub:'처세가 필요하다',fn:()=>{if(v7roll(.4,P.sk.wit)){v82r('mg_paiza','deal',1);fx({wealth:-ri(1,3),wit:1});return '사정을 설명하자 사신은 몫을 줄여 받았다.';}v82r('mg_paiza','deal',0);fx({wealth:-ri(5,9),fame:-2});return '사신은 불쾌해 하며 더 많이 가져갔다.';}},
+    {t:'가축을 풀 속에 숨긴다',sub:'들키면 큰 벌을 받는다',fn:()=>{if(v7roll(.5)){v82r('mg_paiza','hide',1);fx({wealth:-ri(0,2)});return '말 몇 마리를 계곡으로 몰아 숨겼다. 사신은 알아채지 못했다.';}v82r('mg_paiza','hide',0);fx({wealth:-ri(10,16),fame:-3});return '숨긴 것이 드러나 곱절로 물어내야 했다.';}}
   ],'세금'),{cool:8});
 
 /* ================= 금나라 ================= */
@@ -14236,9 +14246,9 @@ v70q('xa_famine',1.2,P=>XA(P)&&P.age>=16&&v7nf(P)&&free(P)&&!v49war(P)&&P.rank<=
 /* ================= 고려 ================= */
 v70q('ko_tax',1.5,P=>KS(P)&&!koWar(P)&&P.age>=18&&v7nf(P)&&free(P)&&P.rank<=2&&!v49in(P,['개경']),
  '향리의 징수','향리가 장부를 들고 마을을 돌며 세곡과 공물을 걷는다. 장부에 오른 숫자가 지난해보다 늘었다. 마을 사람들은 향리가 몫을 부풀린다고 수군거리지만 대놓고 말하는 이는 없다.',[
-  {t:'군말 없이 낸다',fn:()=>{fx({wealth:-ri(2,5)});return '장부대로 곡식을 냈다. 마을에서는 조용한 사람으로 통했다.';}},
+  {t:'군말 없이 낸다',fn:()=>{v82r('ko_tax','paid');fx({wealth:-ri(2,5)});return '장부대로 곡식을 냈다. 마을에서는 조용한 사람으로 통했다.';}},
   {t:'장부를 보여 달라고 청한다',sub:'지식이 필요하다',fn:()=>{if(v7roll(.4,P.sk.know,P.sk.wit)){fx({wealth:ri(0,2),fame:4,wit:1});return '장부를 꼼꼼히 따져 몫을 줄여 냈다. 이웃들이 놀랐다.';}fx({wealth:-ri(3,6),fame:-2});return '향리의 눈 밖에 나서 이듬해 몫이 더 늘었다.';}},
-  {t:'향리에게 선물을 보내 잘 지낸다',sub:'재물 −',fn:()=>{fx({wealth:-ri(1,3),fame:1});return '향리의 집에 곡식과 술을 보냈다. 이듬해 몫이 조금 줄었다.';}}
+  {t:'향리에게 선물을 보내 잘 지낸다',sub:'재물 −',fn:()=>{v82r('ko_tax','deal',1);fx({wealth:-ri(1,3),fame:1});return '향리의 집에 곡식과 술을 보냈다. 이듬해 몫이 조금 줄었다.';}}
  ],'세금',10);
 v70q('ko_lantern',1.4,P=>KS(P)&&!koWar(P)&&P.age>=8&&v7nf(P)&&free(P),
  '연등회','정월 대보름, 절과 마을마다 등을 밝히는 연등회 준비로 분주하다. 크고 작은 등이 거리마다 걸리고, 신분이 높든 낮든 모두 등을 보러 나온다. 올해는 당신에게도 등을 만들어 달라는 청이 들어왔다.',[
@@ -14953,7 +14963,7 @@ const slT=P=>P.master.temper||'fair';
 const slB=P=>({kin:.15,fair:0,tool:-.08,harsh:-.15})[slT(P)]||0;
 const slHome=P=>nomadHome(P)?'천막':'집';
 const slM=P=>P.master.name;
-const slq=(id,w,cond,title,text,opts,cool)=>v9ask(id,w,P=>slv(P)&&cond(P),P=>v7sc(title,typeof text==='function'?text(P):text,opts,'노예의 삶'),{cool:cool||8});
+const slq=(id,w,cond,title,text,opts,cool)=>v9ask(id,w,P=>slv(P)&&cond(P),P=>{const s=v7sc(title,typeof text==='function'?text(P):text,opts,'노예의 삶');if(s)s.slv=1;return s;},{cool:cool||8}); /* slv: 장면이 실제로 나오기 직전에 노예 신분·주인 기록이 아직 유효한지 확인하는 표시(nextScene·planSceneLive) */
 const slMake=P=>{const f=chance(.5);return {name:nameFor(cultureOf(P),f,null),female:f,y:P.year,bond:0};};
 const slFr=P=>P.flags.slfr&&!P.flags.slfr.gone?P.flags.slfr:null;
 
@@ -16080,7 +16090,7 @@ PV('pv_st_b3','steppe','b','라마의 방문','먼 곳에서 온 라마가 천�
  ['예의만 차린다','',{wit:1},'{me}은(는) 가볍게 예를 갖추고 일을 계속했다.'],
  ['경전에 대해 묻는다','지식',{fame:1,wit:3},'라마는 오래 이야기를 풀어 주었다. {me}은(는) 처음 듣는 이야기에 눈이 커졌다.',.6,{wit:1},'{me}은(는) 말뜻을 절반도 이해하지 못했다.','know']]);
 /* ============ 금 ============ */
-PV('pv_jin_a1','jin','a','황하의 범람','장마철 황하의 물이 불어 마을 둑이 위태롭다. 관리가 사람을 모아 둑을 쌓으려 한다. 농사철이 급한데 일손이 모자란다. {me}은(는) 어떻게 할까?',[
+PV('pv_jin_a1','jin','ab','황하의 범람','장마철 황하의 물이 불어 마을 둑이 위태롭다. 관리가 사람을 모아 둑을 쌓으려 한다. 농사철이 급한데 일손이 모자란다. {me}은(는) 어떻게 할까?',[
  ['둑 쌓기에 나선다','체력 −, 명성 +',{hp:-3,fame:4},'{me}은(는) 사람들과 밤새 흙가마니를 날랐다. 둑은 무사히 버텼다.'],
  ['대신 곡식을 보낸다','재산 −',{wealth:-4,fame:1},'{me}은(는) 곡식을 내어 일꾼들의 식량을 거들었다.'],
  ['가족 밭을 먼저 챙긴다','',{fame:-2},'{me}은(는) 둑 쌓기에 나서지 않고 밭을 지켰다. 이웃들이 수군거렸다.']]);
@@ -16155,11 +16165,11 @@ PV('pv_gr_b3','goryeo','b','매와 사냥','관청이 사냥매를 길러 올리
  ['이웃 일에 도움을 준다','',{fame:1},'{me}은(는) 직접 나서는 대신 이웃을 도왔다.'],
  ['피한다','',{wit:1},'{me}은(는) 응방 근처에는 가지 않기로 했다.']]);
 /* ============ 이슬람권(호라즘·페르시아) ============ */
-PV('pv_is_a1','islam','a','라마단의 저녁','라마단 한 달의 금식이 이어진다. 해가 지면 이웃들이 모여 대추와 물로 하루를 끝내고 함께 식사한다. {me}은(는) 어떻게 할까?',[
+PV('pv_is_a1','islam','ab','라마단의 저녁','라마단 한 달의 금식이 이어진다. 해가 지면 이웃들이 모여 대추와 물로 하루를 끝내고 함께 식사한다. {me}은(는) 어떻게 할까?',[
  ['이웃을 불러 식사를 나눈다','재산 −, 명성 +',{wealth:-2,fame:3},'{me}의 천막 앞에 사람들이 모였다. 오래된 불화도 이날만은 가라앉았다.'],
  ['가족끼리 조용히 보낸다','',{wit:1},'{me}은(는) 가족끼리 조용히 해를 넘겼다.'],
  ['가난한 이웃에게 음식을 보낸다','재산 −, 명성 +',{wealth:-2,fame:2},'{me}은(는) 음식을 담은 바구니를 이웃에게 건넸다.']]);
-PV('pv_is_a2','islam','a','카나트의 보수','지하 수로를 보수해야 마을 밭에 물이 닿는다. 집집마다 일손이나 돈을 내야 하지만 서로 미루는 눈치다.',[
+PV('pv_is_a2','islam','ab','카나트의 보수','지하 수로를 보수해야 마을 밭에 물이 닿는다. 집집마다 일손이나 돈을 내야 하지만 서로 미루는 눈치다.',[
  ['일손을 낸다','체력 −, 명성 +',{hp:-3,fame:3},'{me}은(는) 며칠 땅속 수로의 흙을 퍼냈다. 다시 물이 흐르자 마을이 환호했다.'],
  ['돈을 낸다','재산 −',{wealth:-3,fame:2},'{me}은(는) 일꾼들의 식량 값을 보탰다.'],
  ['미루며 눈치를 본다','',{fame:-2},'{me}은(는) 다른 집이 먼저 나서기를 기다렸다. 눈총이 따가웠다.']]);
@@ -16184,7 +16194,7 @@ PV('pv_ru_a1','rus','a','베체의 종소리','도시의 큰 종이 울리자 �
  ['앞으로 나서 발언한다','처세',{fame:3},'{me}의 말에 사람들이 고개를 끄덕였다. 결정이 한 걸음 움직였다.',.4,{fame:-2},'{me}의 말은 소란에 묻혔다.','social'],
  ['이웃의 말에 힘을 보탠다','',{fame:1},'{me}은(는) 이웃의 말에 손을 들어 찬성했다.'],
  ['조용히 듣고 돌아간다','',{wit:1},'{me}은(는) 결정을 듣고 일터로 돌아갔다.']]);
-PV('pv_ru_a2','rus','a','성상 화가의 공방','도시 성당에 쓸 성화를 그리는 공방이 일꾼을 구한다. 금박을 입히고 안료를 가는 일은 고되지만 눈이 즐겁다.',[
+PV('pv_ru_a2','rus','ab','성상 화가의 공방','도시 성당에 쓸 성화를 그리는 공방이 일꾼을 구한다. 금박을 입히고 안료를 가는 일은 고되지만 눈이 즐겁다.',[
  ['일꾼으로 들어간다','체력 −, 기술 +',{hp:-1,wealth:2,wit:2},'{me}은(는) 안료를 갈고 금박을 붙였다. 성화에 얼굴이 하나씩 생겨나는 모습을 오래 바라보았다.'],
  ['구경만 한다','',{wit:1},'{me}은(는) 공방 문턱에서 작업을 구경했다.'],
  ['성당에 초를 올린다','재산 −',{wealth:-1,fame:1},'{me}은(는) 완성된 성화 앞에 초를 올렸다.']]);
@@ -16205,7 +16215,7 @@ PV('pv_ru_b3','rus','b','강가 시장의 모피','강가 시장에 모피 상�
  ['직접 사용할 물건만 산다','',{wit:1},'{me}은(는) 겨울을 날 모피만 샀다.'],
  ['상인과 이야기를 나눈다','',{wit:2},'{me}은(는) 먼 지방 이야기를 몇 시간이나 들었다.']]);
 /* ============ 서하 ============ */
-PV('pv_xi_a1','xia','a','하란산의 방목','하란산 기슭에 가축을 올리는 철이 되었다. 방목지 몫을 두고 이웃과 말이 오간다. 산에는 눈표범과 늑대의 흔적도 있다.',[
+PV('pv_xi_a1','xia','ab','하란산의 방목','하란산 기슭에 가축을 올리는 철이 되었다. 방목지 몫을 두고 이웃과 말이 오간다. 산에는 눈표범과 늑대의 흔적도 있다.',[
  ['함께 목동을 모아 번갈아 지킨다','처세',{fame:2},'{me}은(는) 이웃과 순번을 짜 가축을 지켰다. 피해 없이 여름이 지났다.'],
  ['혼자 지키며 가축을 움직인다','체력 −',{hp:-2,wealth:2},'{me}은(는) 밤낮으로 가축을 몰고 다녔다. 힘들었지만 가축은 살쪘다.'],
  ['산 아래 풀밭으로 내려간다','',{wit:1},'{me}은(는) 위험을 피해 가까운 풀밭을 택했다.']]);
@@ -16265,7 +16275,7 @@ PV('pv_f_st_b','steppe','b','유제품과 물물교환','여름 유제품이 넉
  ['상인에게 치즈를 판다','재산 +',{wealth:3},'{me}은(는) 정성껏 말린 치즈를 상인에게 팔았다. 값이 괜찮았다.',.55,{wealth:1},'상인은 값을 깎았다. 그래도 몇 푼은 되었다.','social'],
  ['이웃과 맛을 겨룬다','',{fame:2},'이웃들과 치즈 맛을 비교하며 웃었다. {me}의 솜씨가 칭찬받았다.'],
  ['겨울 몫을 먼저 쟁인다','',{wit:1,wealth:1},'{me}은(는) 겨울을 날 몫부터 챙겼다.']],PVF);
-PV('pv_f_jin_a','jin','a','길쌈 모임','겨울 농한기에 마을 여인들이 한 집에 모여 길쌈을 한다. 불을 아끼려 함께 모이는 자리지만 소문과 혼담이 오가는 자리이기도 하다.',[
+PV('pv_f_jin_a','jin','ab','길쌈 모임','겨울 농한기에 마을 여인들이 한 집에 모여 길쌈을 한다. 불을 아끼려 함께 모이는 자리지만 소문과 혼담이 오가는 자리이기도 하다.',[
  ['실을 자으며 이야기를 듣는다','',{wit:1,fame:1},'{me}은(는) 밤늦도록 실을 자으며 마을 소식을 들었다.'],
  ['혼담 이야기를 꺼낸다','처세',{fame:2},'{me}의 한마디가 오랜 혼담을 이어 주었다.',.4,{fame:-1},'말이 꼬여 이웃의 체면이 상했다.','social'],
  ['솜씨를 뽐낸다','기술',{wealth:2},'{me}이(가) 짠 천은 값을 후하게 받았다.',.5,{wealth:0},'솜씨는 평범하다는 평이었다.','craft']],PVF);
@@ -16289,7 +16299,7 @@ PV('pv_f_gr_b','goryeo','b','사신 접대 음식','원의 사신 행차를 맞�
  ['솜씨를 내어 정성껏 준비한다','체력 −, 명성 +',{hp:-2,fame:3},'{me}은(는) 밤새 음식을 만들었다. 사신 접대는 무난히 끝났다.'],
  ['몫을 나누어 함께 일한다','',{fame:2},'{me}은(는) 이웃과 일을 나누어 힘을 덜었다.'],
  ['몫을 줄여 달라 청한다','처세',{wealth:1},'관리는 {me}의 사정을 이해해 몫을 조금 줄여 주었다.',.4,{fame:-2},'청은 거절되었다.','social']],PVF);
-PV('pv_f_is_a','islam','a','혼례 준비','이웃 집안의 혼례를 앞두고 여인들이 모여 신부의 손에 헤나를 그리고 음식을 준비한다. 오랜만에 웃음소리가 담장을 넘는다.',[
+PV('pv_f_is_a','islam','ab','혼례 준비','이웃 집안의 혼례를 앞두고 여인들이 모여 신부의 손에 헤나를 그리고 음식을 준비한다. 오랜만에 웃음소리가 담장을 넘는다.',[
  ['함께 준비하며 축하한다','',{fame:2},'{me}은(는) 신부의 손에 문양을 그리는 것을 도왔다. 밤이 깊도록 노래가 이어졌다.'],
  ['음식을 넉넉히 보낸다','재산 −, 명성 +',{wealth:-2,fame:2},'{me}이(가) 보낸 음식은 혼례 상에 올라 칭찬을 들었다.'],
  ['가족 일로 바빠 참석하지 못한다','',{wit:0},'{me}은(는) 선물만 보내고 축하 인사를 대신했다.']],PVF);
@@ -16297,7 +16307,7 @@ PV('pv_f_is_b','islam','b','직조 공방의 일감','도시의 직조 공방에
  ['일감을 받아 집에서 짠다','재산 +',{wealth:2,wit:1},'{me}은(는) 틈틈이 직물을 짜 공방에 넘겼다. 몇 푼이 꾸준히 모였다.'],
  ['이웃과 함께 맡아 나눈다','',{wealth:1,fame:2},'{me}은(는) 이웃과 일감을 나누었다.'],
  ['사양한다','',{wit:0},'{me}은(는) 집안일에 전념하기로 했다.']],PVF);
-PV('pv_f_ru_a','rus','a','축일의 빵','큰 교회 축일이 가까워 마을 여인들이 모여 빵과 케이크를 굽는다. 장작과 곡식은 각자 가져오고, 완성된 빵은 교회 앞에서 나눈다.',[
+PV('pv_f_ru_a','rus','ab','축일의 빵','큰 교회 축일이 가까워 마을 여인들이 모여 빵과 케이크를 굽는다. 장작과 곡식은 각자 가져오고, 완성된 빵은 교회 앞에서 나눈다.',[
  ['정성껏 빵을 구워 나눈다','재산 −, 명성 +',{wealth:-1,fame:3},'{me}이(가) 구운 빵은 가장 먼저 동이 났다.'],
  ['이웃과 함께 굽는다','',{fame:2},'{me}은(는) 화덕 앞에서 이웃과 수다를 떨며 함께 구웠다.'],
  ['남은 빵을 가난한 이에게 건넨다','재산 −, 명성 +',{wealth:-1,fame:2},'{me}은(는) 남은 빵을 문 앞의 노인에게 건넸다.']],PVF);
@@ -16305,7 +16315,7 @@ PV('pv_f_ru_b','rus','b','수놓은 천','수도원에 봉헌할 수놓은 천�
  ['정성껏 수를 놓는다','재산 −, 명성 +',{wealth:-1,fame:3,wit:1},'{me}은(는) 며칠 밤 수를 놓았다. 완성된 천은 수도원의 제단 아래에 걸렸다.'],
  ['실과 천을 보탠다','재산 −',{wealth:-2,fame:2},'{me}은(는) 실과 천을 넉넉히 내놓았다.'],
  ['구경하며 응원한다','',{wit:0},'{me}은(는) 일하는 이웃들에게 따뜻한 차를 건넸다.']],PVF);
-PV('pv_f_xi_a','xia','a','양털 짜기','서하 땅의 겨울은 매섭다. 집집마다 여인들이 양털로 천과 담요를 짜 겨울나기를 준비한다.',[
+PV('pv_f_xi_a','xia','ab','양털 짜기','서하 땅의 겨울은 매섭다. 집집마다 여인들이 양털로 천과 담요를 짜 겨울나기를 준비한다.',[
  ['담요를 넉넉히 짠다','기술 · 체력 −',{hp:-1,wealth:3},'{me}은(는) 두툼한 담요를 여러 장 짰다. 이웃이 사 가기도 했다.',.55,{wealth:1},'양털의 질이 낮아 평범한 천이 나왔다.','craft'],
  ['이웃과 일손을 바꾼다','',{fame:2},'{me}은(는) 이웃과 일손을 바꿔 가며 서로의 일을 도왔다.'],
  ['필요한 만큼만 짠다','',{wit:1},'{me}은(는) 가족이 쓸 몫만 만들었다.']],PVF);
@@ -16557,6 +16567,1143 @@ function awArrive(P,loot){
       return;
     }
     return at.apply(this,arguments);
+  };
+})();
+/* ===== v81: 경쟁자의 과거 기록과 재경쟁 (2단계 최소 기능) =====
+   경쟁자 항목(P.ties kind:'rival')에 과거 기록 t.rv 를 덧붙이고, 그 기록이 있는 경쟁자와 다시 겨루거나 옛 앙금을 마주하는 장면을 만든다.
+   t.rv = {o:'meet'|'quarrel'(경쟁이 시작된 경위), res:'won'|'lost'|null(첫 겨루기 결과, 갈등으로 생긴 경쟁은 null),
+           y:경쟁이 시작된 해, me:{rank,fame}(그때 내 계급·명성), r0:그때 상대 계급, dis:'sour'|'fair'(상대의 마음결: 만들 때 한 번 정해 바꾸지 않음),
+           fid:(갈등 전환일 때) 같은 사람의 친구 항목 id, log:[{y,k,p,w}](이후 관계 사건), ev:마지막 후속 해, n:후속 횟수, gr:1(앙금 장면을 본 뒤),
+           tally:{w,l}(이후 겨루기 승패), closed:null|'peace'}
+   기존 세이브의 경쟁자에게는 rv 가 없다: 승패를 지어내지 않고, 이 모듈의 후속 장면 대상에서도 빠진다.
+   상대의 계급·마음결은 해마다 바꾸지 않는다. 바뀌는 것은 플레이어의 선택으로 생긴 결과(rv.log, rv.closed, rv.dis)뿐이다.
+   장면은 v50 처럼 일반 이벤트 풀 밖에서 해마다 한 번 판정하고(친구·경쟁자 이벤트는 해마다 1건, t2ok), 장면이 나오기 직전과 선택을 실행할 때
+   상대의 생존·거리·관계 종료를 다시 확인한다(sc.live). */
+const V81_P=.12, V81_GAP=4, V81_MAXN=4;
+/* ---- 기록: 경쟁이 시작될 때 한 번 ---- */
+function v81rec(t,origin,fr){
+  if(!t||t.rv)return;
+  let h=0;const nm=t.name||'';for(let i=0;i<nm.length;i++)h+=nm.charCodeAt(i);h+=(t.since||0);  /* 난수를 쓰지 않는 고정 값 */
+  const m=h%100;
+  t.rv={o:origin,res:null,y:P.year,me:{rank:P.rank,fame:P.fame},r0:(origin==='quarrel'&&fr&&fr.rank!==undefined)?fr.rank:t.rank,
+    dis:(origin==='quarrel'?m<50:m<45)?'sour':'fair',log:[],ev:0,n:0,tally:{w:0,l:0},closed:null};
+  if(origin==='quarrel'&&fr&&fr.id&&fr.id!==t.id){t.ref=fr.id;t.rv.fid=fr.id;}  /* 같은 사람: 나이·생존은 친구 항목을 따른다(연인 항목과 같은 방식) */
+}
+function v81res(t,res){if(t&&t.rv&&t.rv.res===null&&t.rv.o==='meet')t.rv.res=res;}
+/* ---- 예전 세이브의 중복 항목 연결: 갈등으로 생겨 친구 항목과 따로 늙던 경쟁자를 같은 사람으로 이어 준다(승패 기록은 만들지 않는다) ---- */
+(function(){
+  const tk=tiesTick;
+  tiesTick=function(P){
+    try{if(P&&!P.dead&&P.tiesY!==P.year){
+      const L=tieList(P);
+      L.forEach(t=>{
+        if(t.kind!=='rival'||t.ref||t.rv)return;
+        const f=L.find(x=>x.kind==='friend'&&x.name===t.name&&!!x.female===!!t.female&&x.id!==t.id);
+        if(f)t.ref=f.id;
+      });
+    }}catch(e){}
+    return tk.apply(this,arguments);
+  };
+})();
+/* ---- 대상 판정 ---- */
+const v81friend=(P,t)=>t.rv&&t.rv.fid?tieList(P).find(x=>x.id===t.rv.fid):null;
+const v81ok=(P,t)=>!!t&&t.kind==='rival'&&!!t.rv&&!t.rv.closed&&t.alive!==false&&!t.cut&&t.age>=14&&P.status==='free'&&!P.dead&&tieReach(P,t)&&P.age>=16&&P.age<=62;
+const v81gap=(P,t)=>P.year-Math.max(t.rv.y,t.rv.ev||0);
+const v81due=(P,t)=>v81ok(P,t)&&t.rv.n<V81_MAXN&&v81gap(P,t)>=V81_GAP;
+const v81cul=P=>isMg(P)?'steppe':'settled';
+function v81log(t,k,p,w){const r=t.rv;r.log.push({y:P.year,k,p,w:w===undefined?null:w});if(r.log.length>12)r.log.shift();r.ev=P.year;r.n++;if(/challenge/.test(p)){if(w===1)r.tally.w++;else if(w===0)r.tally.l++;}}
+/* 상대와 내 계급 차이: 계급은 해마다 바뀌지 않으므로 상대의 계급은 만났을 때의 값 그대로, 내 계급만 달라질 수 있다 */
+const v81d=(P,t)=>P.rank-(t.rank||0);
+const v81rk=(P,t)=>{const d=v81d(P,t),n=t.name;return d<=-1?`지금은 ${n}이(가) {me}보다 높은 자리에 있다.`:d>=1?`지금은 {me}이(가) 더 높은 처지라 이번에 지면 말이 더 무겁다.`:'';};
+const v81bonus=(P,t)=>Math.max(-.08,Math.min(.08,v81d(P,t)*.04));
+const v81hist=(P,t)=>{const r=t.rv,g=P.year-r.y;return r.o==='quarrel'?'한때 벗이었다가 틀어진 뒤로 말을 섞지 않은 사이다.':r.res==='lost'?`${g}년 전 겨루기에서 진 뒤로 서로 눈길을 피해 온 사이다.`:`${g}년 전 겨루기에서 {me}이(가) 앞선 뒤로 서로 마주치기를 꺼려 온 사이다.`;};
+const v81gone='그 사이 사정이 달라져 이야기는 흐지부지되고 말았다.';
+const v81live=(P,t)=>()=>v81ok(P,t);
+
+/* ===== ① 다시 맞붙은 날 ===== */
+/* 초원: 큰 모임의 겨루기(남자 둘) */
+const v81games={id:'games',w:2,
+  ok:(P,t)=>v81cul(P)==='steppe'&&!P.female&&!t.female&&P.age<=50&&t.age<=50,
+  mk(P,t){
+    const n=t.name,r=t.rv,rk=v81rk(P,t);
+    const head=r.o==='quarrel'?`큰 모임이 열려 말을 달리고 활을 겨루는 날, 한때 벗이었다가 틀어진 ${n}이(가) 같은 판에 나섰다. 둘의 사이를 아는 이들이 판 둘레에 모여든다.`
+      :r.res==='lost'?`큰 모임이 열려 말을 달리고 활을 겨루는 날, ${n}이(가) 다시 {me}의 맞은편에 섰다. ${P.year-r.y}년 전 ${n}에게 졌던 일을 기억하는 이들이 판 둘레에 모여든다.`
+      :`큰 모임이 열려 말을 달리고 활을 겨루는 날, ${n}이(가) 벼르고 나왔다. ${P.year-r.y}년 전 {me}에게 밀렸던 일을 기억하는 이들이 판 둘레에 모여든다.`;
+    const c1=r.res==='lost'?{t:'이번에는 되갚는다',sub:'기마·궁술, 이기면 명성이 크게 오른다'}:r.res==='won'?{t:'다시 한 번 꺾어 보인다',sub:'기마·궁술, 지면 명성이 깎인다'}:{t:'말 위에서 결판을 낸다',sub:'기마·궁술'};
+    return v7sc('다시 맞붙은 날',head+(rk?' '+rk:''),[
+      {t:c1.t,sub:c1.sub,fn:()=>{if(!v81ok(P,t))return v81gone;
+        if(v7roll(v7odds(['ride','arch'],.38,200,v81bonus(P,t)))){fx({fame:v81d(P,t)<=-1?5:3,ride:1});v81log(t,'games','challenge',1);tieBond(t,-3);return `${n}을(를) 앞질러 결승선을 끊었다. 둘레에서 환호가 터졌고, ${n}은(는) 말없이 고삐를 당겨 돌아섰다.`;}
+        fx({fame:-2,hp:-1,ride:1});v81log(t,'games','challenge',0);tieBond(t,3);return `${n}이(가) 한 걸음 앞섰다. 분했지만 겨룬 몫만큼 말 다루는 눈이 늘었다.`;}},
+      {t:'덕담을 건네 서로의 체면을 세운다',sub:'처세, 성공하면 사이가 누그러진다',fn:()=>{if(!v81ok(P,t))return v81gone;
+        if(v7roll(v7odds(['wit'],.45,200))){fx({fame:1,wit:1});tieBond(t,6);v81log(t,'games','face',1);return `판이 벌어지기 전 ${n}에게 먼저 잔을 들어 올리며 서로의 솜씨를 치켜세웠다. 둘레의 눈이 한결 부드러워졌고 ${n}의 어깨에서도 힘이 빠졌다.`;}
+        v81log(t,'games','face',0);return `${n}에게 덕담을 건넸지만 비꼬는 말로 들렸는지 ${n}의 얼굴이 굳었다. 판은 서먹하게 시작되었다.`;}},
+      {t:'이번에는 나서지 않는다',sub:'체면을 잃지만 몸은 상하지 않는다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:-2,wit:1});v81log(t,'games','withdraw',null);return `핑계를 대고 판에서 물러났다. 사람들의 입에 이름이 한동안 오르내렸지만 다치는 일은 없었다.`;}}
+    ],'경쟁');
+  }};
+/* 초원: 겨울 숙영지 자리 다툼 */
+const v81camp={id:'camp',w:2,
+  ok:(P,t)=>v81cul(P)==='steppe'&&P.age>=18&&t.age>=18,
+  mk(P,t){
+    const n=t.name,r=t.rv,rk=v81rk(P,t);
+    const head=`가을이 깊어 겨울 숙영지로 옮길 철이 되었다. 바람을 막아 주고 물이 가까운 골짜기는 하나뿐인데, ${n}이(가) 같은 골짜기에 가축을 몰고 나타났다. ${v81hist(P,t)} 먼저 자리를 잡은 쪽이 겨울을 편히 난다.`;
+    return v7sc('겨울 숙영지의 자리 다툼',head+(rk?' '+rk:''),[
+      {t:'먼저 가축을 몰아 자리를 차지한다',sub:'기마·처세, 재산이 걸린다',fn:()=>{if(!v81ok(P,t))return v81gone;
+        if(v7roll(v7odds(['ride','wit'],.4,200,v81bonus(P,t)))){fx({wealth:3,fame:2});v81log(t,'camp','challenge',1);tieBond(t,-3);return `하루 먼저 떼를 몰아 골짜기 입구를 차지했다. ${n}은(는) 한참 말을 세워 두었다가 먼 쪽 기슭으로 천막을 옮겼다.`;}
+        fx({wealth:-2,hp:-1});v81log(t,'camp','challenge',0);tieBond(t,3);return `${n}이(가) 먼저 입구를 막아 버렸다. 바람받이 기슭에 천막을 치고 힘든 겨울을 날 채비를 해야 했다.`;}},
+      {t:'이웃 어른들 앞에서 순번을 정하자고 한다',sub:'처세, 성공하면 사이가 누그러진다',fn:()=>{if(!v81ok(P,t))return v81gone;
+        if(v7roll(v7odds(['wit'],.45,200))){fx({wealth:1,fame:1,wit:1});tieBond(t,6);v81log(t,'camp','face',1);return `이웃 어른들이 모인 자리에서 올해는 한쪽이, 내년에는 다른 쪽이 좋은 자리를 쓰기로 정했다. ${n}도 고개를 끄덕이며 받아들였다.`;}
+        v81log(t,'camp','face',0);return `어른들을 청했지만 ${n}이(가) 먼저 와 제 몫을 이야기해 둔 뒤였다. 결론 없이 흩어졌다.`;}},
+      {t:'좁은 자리로 물러난다',sub:'다투지 않지만 겨울이 고달프다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({wealth:-1,fame:-1,wit:1});v81log(t,'camp','withdraw',null);return `다투지 않고 바람받이 쪽으로 물러났다. 겨울이 고달프겠지만 숙영지에 싸움은 없었다.`;}}
+    ],'경쟁');
+  }};
+/* 정주: 장터 자리와 단골 */
+const v81market={id:'market',w:2,
+  ok:(P,t)=>v81cul(P)==='settled'&&P.age>=18&&t.age>=18,
+  mk(P,t){
+    const n=t.name,r=t.rv,rk=v81rk(P,t);
+    const head=`장이 서는 날, 단골이 몰리는 길목 자리를 두고 ${n}과(와) 다시 부딪혔다. ${v81hist(P,t)} 자리를 쥐면 한 철 살림이 달라지고, 놓치면 단골도 따라간다.`;
+    return v7sc('장터의 길목 자리',head+(rk?' '+rk:''),[
+      {t:'값과 솜씨로 단골의 발길을 끈다',sub:'기술·처세, 재산이 걸린다',fn:()=>{if(!v81ok(P,t))return v81gone;
+        if(v7roll(v7odds(['craft','wit'],.4,200,v81bonus(P,t)))){fx({wealth:4,fame:1,craft:1});v81log(t,'market','challenge',1);tieBond(t,-3);return `물건의 마감과 값을 앞세워 단골의 발길을 끌어당겼다. ${n}의 자리 앞은 점심때가 되도록 한산했다.`;}
+        fx({wealth:-3});v81log(t,'market','challenge',0);tieBond(t,3);return `${n}의 물건과 입담에 단골이 쏠렸다. 한 철 벌이가 크게 줄었다.`;}},
+      {t:'단골들 앞에서 서로의 물건을 칭찬한다',sub:'처세, 성공하면 사이가 누그러진다',fn:()=>{if(!v81ok(P,t))return v81gone;
+        if(v7roll(v7odds(['wit'],.45,200))){fx({wealth:1,fame:1,wit:1});tieBond(t,6);v81log(t,'market','face',1);return `단골들 앞에서 ${n}의 물건을 먼저 칭찬하니 ${n}도 {me}의 솜씨를 입에 올렸다. 길목을 나누어 쓰는 쪽으로 이야기가 모였다.`;}
+        v81log(t,'market','face',0);return `칭찬을 건넸지만 ${n}은(는) 비웃음으로 받아들였다. 장바닥의 눈이 두 사람에게 쏠렸다.`;}},
+      {t:'다른 자리로 옮긴다',sub:'다투지 않지만 단골이 줄어든다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({wealth:-1,fame:-1,wit:1});v81log(t,'market','withdraw',null);return `길목을 내주고 골목 안쪽에 자리를 폈다. 단골이 줄었지만 시비는 없었다.`;}}
+    ],'경쟁');
+  }};
+/* 정주: 마을 소임 천거(남자 둘) */
+const v81post={id:'post',w:1.6,
+  ok:(P,t)=>v81cul(P)==='settled'&&!P.female&&!t.female&&P.age>=22&&P.age<=60&&t.age>=22,
+  mk(P,t){
+    const n=t.name,r=t.rv,rk=v81rk(P,t);
+    const head=`마을에서 부역과 공납을 나누어 맡을 사람을 정하는 자리가 열렸다. 소임을 맡으면 이름이 알려지고 이웃의 부탁이 따르지만 책임도 무겁다. 천거 후보에 ${n}도 올랐다. ${v81hist(P,t)}`;
+    return v7sc('마을 소임을 두고',head+(rk?' '+rk:''),[
+      {t:'어른들을 찾아가 나를 천거해 달라 청한다',sub:'처세·지식, 명성이 걸린다',fn:()=>{if(!v81ok(P,t))return v81gone;
+        if(v7roll(v7odds(['wit','know'],.38,200,v81bonus(P,t)))){fx({fame:4,wealth:2});v81log(t,'post','challenge',1);tieBond(t,-3);return `어른들이 {me}의 이름을 먼저 불렀다. ${n}은(는) 보조로 물러나 앉았고 한동안 눈을 마주치지 않았다.`;}
+        fx({fame:-2,wit:1});v81log(t,'post','challenge',0);tieBond(t,3);return `소임은 ${n}에게 돌아갔다. 청하러 다닌 일이 소문나 얼굴이 뜨거웠다.`;}},
+      {t:'소임을 나누어 맡자고 제안한다',sub:'처세, 성공하면 둘 다 얻고 사이가 누그러진다',fn:()=>{if(!v81ok(P,t))return v81gone;
+        if(v7roll(v7odds(['wit'],.42,200))){fx({fame:2,wealth:1,wit:1});tieBond(t,6);v81log(t,'post','face',1);return `부역은 ${n}이(가), 공납 장부는 {me}이(가) 맡기로 어른들 앞에서 나누었다. 두 사람이 한 자리에 앉은 모습을 이웃들이 오래 이야기했다.`;}
+        v81log(t,'post','face',0);return `나누어 맡자는 말을 꺼냈지만 ${n}은(는) 혼자 맡겠다며 받아들이지 않았다.`;}},
+      {t:'이번에는 양보한다',sub:'체면을 조금 잃지만 짐을 덜 수 있다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:-1,wit:1});v81log(t,'post','withdraw',null);return `후보에서 스스로 물러났다. 짐은 덜었지만 이웃들의 눈에는 아쉬움이 비쳤다.`;}}
+    ],'경쟁');
+  }};
+
+/* ===== ② 과거의 앙금 =====
+   첫 겨루기의 결과(이김/짐/갈등)와 상대의 마음결(dis: 만들 때 한 번 정함)에 따라 여섯 갈래. 이겼다고 원한을 품는 것도, 졌다고 으스대는 것도 정해진 일이 아니다. */
+const v81where=P=>isMg(P)?'이웃 천막들이 모인 잔칫날':'장이 서고 사람이 붐비는 날';
+const v81share=P=>isMg(P)?'마유주 한 잔을 나누자':'한 끼를 같이 하자';
+const v81shareR=P=>isMg(P)?'마유주 한 잔':'한 끼';
+const v81chal=P=>isMg(P)?['ride','arch']:['craft','know'];
+const v81grudge={id:'grudge',w:2.2,
+  ok:(P,t)=>!t.rv.gr&&P.year-t.rv.y>=3,
+  mk(P,t){
+    const n=t.name,r=t.rv,rk=v81rk(P,t),w=v81where(P),st=isMg(P);
+    let key=r.o==='quarrel'?(r.dis==='sour'?'qs':'qf'):r.res==='lost'?(r.dis==='sour'?'ls':'lf'):(r.dis==='sour'?'ws':'wf');
+    const close=(why)=>{r.closed='peace';v81log(t,'grudge',why,null);};
+    const done=(p,w)=>{r.gr=1;v81log(t,'grudge',p,w);};
+    let title,head,opts;
+    if(key==='ls'){ /* 내가 졌고 상대가 으스댄다 */
+      title='그날의 일을 입에 올리는 사람';
+      head=`${w}, ${n}이(가) 사람들 앞에서 ${r.y}년의 겨루기를 다시 꺼냈다. 이긴 쪽의 여유로 웃으며 던지는 말에 둘레가 조용해졌다.`+(rk?' '+rk:'');
+      opts=[
+        {t:'그때와 다르다며 다시 겨루자고 청한다',sub:st?'기마·궁술, 이기면 명성↑ 지면 명성↓':'기술·지식, 이기면 명성↑ 지면 명성↓',fn:()=>{if(!v81ok(P,t))return v81gone;
+          if(v7roll(v7odds(v81chal(P),.38,200,v81bonus(P,t)))){fx({fame:4});done('rechallenge',1);tieBond(t,-4);return `사람들이 보는 앞에서 되받아 겨루었고, 이번에는 ${n}이(가) 먼저 손을 거두었다. 한동안 그날의 이야기가 다르게 돌았다.`;}
+          fx({fame:-3});done('rechallenge',0);tieBond(t,4);return `다시 겨루었으나 이번에도 ${n}이(가) 앞섰다. 두 번째 패배는 첫 번째보다 오래 입에 올랐다.`;}},
+        {t:'웃어넘기며 체면을 지킨다',sub:'처세, 성공하면 명성이 지켜진다',fn:()=>{if(!v81ok(P,t))return v81gone;
+          if(v7roll(v7odds(['wit'],.45,200))){fx({fame:1,wit:1});done('laugh',1);return `웃으며 "그때는 그랬지" 하고 받아넘기니 오히려 ${n}이(가) 머쓱해졌다. 둘레의 웃음은 ${n} 쪽을 향했다.`;}
+          fx({fame:-1});done('laugh',0);return `웃어넘기려 했지만 ${n}이(가) 한마디를 더 얹었다. 웃음이 어색하게 끊겼다.`;}},
+        {t:'말없이 자리를 피한다',sub:'다투지 않지만 소문은 남는다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:-2});done('leave',null);return `대꾸하지 않고 자리를 떴다. 등 뒤에서 ${n}의 웃음소리가 들렸다.`;}}
+      ];
+    }else if(key==='lf'){ /* 내가 졌지만 상대가 솜씨를 인정한다 */
+      title='이긴 쪽이 건네는 인정';
+      head=`${w}, 사람들이 흩어진 뒤 ${n}이(가) 다가왔다. ${r.y}년의 겨루기를 두고 "그날은 운이 따랐을 뿐"이라며 ${v81share(P)}고 청한다. 빈말 같지는 않다.`+(rk?' '+rk:'');
+      opts=[
+        {t:'청을 받아들이고 서로 솜씨를 인정한다',sub:'경쟁이 끝난다, 사이가 풀린다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:1,wit:1});tieBond(t,12);close('accept');r.gr=1;return `${v81shareR(P)}을(를) 나누며 서로의 솜씨를 이야기했다. 이긴 쪽도 진 쪽도 더는 그날을 입에 올리지 않았다.`;}},
+        {t:'정중히 받되 다음 겨루기를 기약한다',sub:'경쟁은 이어진다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:1});tieBond(t,3);done('keep',null);return `${v81shareR(P)}은(는) 나누되 다음에는 다를 것이라 말했다. ${n}은(는) 웃으며 그러자고 답했다.`;}},
+        {t:'호의를 물리친다',sub:'사이가 서먹해진다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:-1});tieBond(t,-6);r.dis='sour';done('refuse',null);return `이긴 사람의 호의는 받고 싶지 않다며 물리쳤다. ${n}의 얼굴에서 웃음이 가셨다.`;}}
+      ];
+    }else if(key==='ws'){ /* 내가 이겼고 상대가 앙금을 품는다 */
+      title='풀리지 않은 앙금';
+      head=`${r.y}년에 앞섰던 일이 ${n}의 마음에 남은 모양이다. ${w}, ${n}이(가) {me}의 일을 두고 이웃들에게 좋지 않은 말을 흘리고 다닌다는 소문이 들려왔다.`+(rk?' '+rk:'');
+      opts=[
+        {t:'찾아가 따진다',sub:'처세, 성공하면 소문이 잦아든다',fn:()=>{if(!v81ok(P,t))return v81gone;
+          if(v7roll(v7odds(['wit'],.42,200,v81bonus(P,t)))){fx({fame:3});done('confront',1);tieBond(t,-3);return `${n}을(를) 사람들 앞에서 마주 서서 그 말의 근거를 물었다. ${n}은(는) 대답하지 못했고 소문은 그쪽으로 돌아갔다.`;}
+          fx({fame:-2,wealth:-1});done('confront',0);tieBond(t,4);return `따지러 갔지만 ${n}의 말솜씨가 앞섰다. 오히려 다툼이 소문의 보태기가 되었다.`;}},
+        {t:`먼저 ${v81share(P)}고 청해 앙금을 풀어 본다`,sub:'처세, 성공하면 경쟁이 끝난다',fn:()=>{if(!v81ok(P,t))return v81gone;
+          if(v7roll(v7odds(['wit'],.4,200))){fx({fame:2,wit:1});tieBond(t,10);close('mend');r.gr=1;return `${v81shareR(P)}을(를) 앞에 두고 한참 말이 없던 ${n}이(가) 마침내 입을 열었다. 서로 마음에 얹혀 있던 말을 털어놓고 일어섰다.`;}
+          fx({wealth:-1});done('mend',0);return `손을 내밀었지만 ${n}은(는) 받지 않았다. 아직은 때가 아닌 듯하다.`;}},
+        {t:'상대하지 않고 제 일에 힘쓴다',sub:'소문은 스스로 잦아들기를 기다린다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({wit:1,fame:-1});done('ignore',null);return `소문에 대꾸하지 않고 제 일에 힘썼다. 말은 한동안 떠돌다 천천히 가라앉았다.`;}}
+      ];
+    }else if(key==='wf'){ /* 내가 이겼고 상대가 경쟁을 인정한다 */
+      title='경쟁을 인정하는 사람';
+      head=`${w}, ${n}이(가) 먼저 다가와 ${r.y}년의 일을 꺼냈다. 원망이 아니라 "그날은 졌지만 배운 것이 많았다"는 말이다. ${n}은(는) 다음에는 다를 것이라며 웃었다.`+(rk?' '+rk:'');
+      opts=[
+        {t:'나도 상대의 솜씨를 인정한다',sub:'경쟁이 끝나고 사이가 풀린다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:2,wit:1});tieBond(t,14);close('accept');r.gr=1;return `${n}의 솜씨와 끈기를 인정한다는 말을 돌려주었다. 두 사람은 오래 서로의 어깨를 두드렸다.`;}},
+        {t:'경쟁은 이어 가자고 받아친다',sub:'존중 속의 경쟁이 이어진다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:1});tieBond(t,3);done('keep',null);return `언제든 다시 겨루자고 받아쳤다. 서로 웃었고 둘 다 다음을 기다리게 되었다.`;}},
+        {t:'으스대며 받아넘긴다',sub:'명성은 조금 오르지만 상대의 마음이 상한다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:1});tieBond(t,-8);r.dis='sour';done('boast',null);return `이긴 사람의 여유라며 으스대는 말로 받아넘겼다. ${n}의 웃음이 굳어졌고, 이후 마주칠 때마다 말이 줄었다.`;}}
+      ];
+    }else if(key==='qs'){ /* 갈등으로 틀어졌고 상대가 앙금을 품는다 */
+      title='벗이었던 사람의 험담';
+      head=`한때 가깝게 지내던 ${n}이(가) 틀어진 뒤로 {me}의 지난 일들을 이웃에게 들추고 다닌다는 소문이 들려온다. 벗이었기에 아는 것이 많다.`+(rk?' '+rk:'');
+      opts=[
+        {t:'찾아가 사람들 앞에서 해명한다',sub:'처세, 성공하면 소문이 가라앉는다',fn:()=>{if(!v81ok(P,t))return v81gone;
+          if(v7roll(v7odds(['wit'],.42,200,v81bonus(P,t)))){fx({fame:2,wit:1});done('explain',1);tieBond(t,-3);return `사람들 앞에서 있었던 일을 차분히 이야기했다. 들추어진 말이 반쯤은 사정이 있던 일임이 알려지며 소문이 가라앉았다.`;}
+          fx({fame:-2});done('explain',0);tieBond(t,3);return `해명을 했지만 ${n}이(가) 더 구체적인 이야기를 꺼냈다. 둘레의 눈이 차가워졌다.`;}},
+        {t:`옛정을 말하며 ${v81share(P)}고 청한다`,sub:'처세, 성공하면 사이가 풀린다',fn:()=>{if(!v81ok(P,t))return v81gone;
+          if(v7roll(v7odds(['wit'],.38,200))){fx({fame:1,wit:1});tieBond(t,10);const f=v81friend(P,t);if(f&&f.alive!==false){tieBond(f,8);f.cold=0;}close('mend');r.gr=1;return `${v81shareR(P)}을(를) 앞에 놓고 옛 이야기를 꺼내자 ${n}의 표정이 풀렸다. 서운했던 말들을 서로 풀고 나서야 일어섰다.`;}
+          done('mend',0);return `옛정을 말했지만 ${n}은(는) 외면했다. 아직 마음의 문이 열리지 않았다.`;}},
+        {t:'잊고 지낸다',sub:'다투지 않지만 소문이 남는다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:-1,wit:1});done('ignore',null);return `${n}의 이야기를 흘려 넘겼다. 소문은 한동안 돌다 잦아들었다.`;}}
+      ];
+    }else{ /* qf: 갈등으로 틀어졌지만 상대가 화해의 뜻을 보인다 */
+      title='옛 벗의 화해';
+      head=`${w}, ${n}이(가) 먼저 다가와 틀어졌던 일을 꺼냈다. 한때 벗이었던 사이를 이렇게 두는 것이 마음에 걸렸다는 말이다. 쉽게 풀리지는 않을 마음이지만 빈말은 아니다.`+(rk?' '+rk:'');
+      opts=[
+        {t:'화해를 받아들인다',sub:'경쟁이 끝나고 옛 벗의 정이 되살아난다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:1,wit:1});tieBond(t,14);const f=v81friend(P,t);if(f&&f.alive!==false){tieBond(f,10);f.cold=0;}close('accept');r.gr=1;return `${n}와(과) 마주 앉아 틀어졌던 일을 하나씩 풀었다. 서로 한 발씩 물러나자 사이에 걸려 있던 것이 내려앉았다.`;}},
+        {t:'아직은 마음이 풀리지 않았다고 말한다',sub:'경쟁은 이어진다',fn:()=>{if(!v81ok(P,t))return v81gone;tieBond(t,2);done('wait',null);return `아직은 마음이 풀리지 않았다고 솔직히 말했다. ${n}은(는) 고개를 끄덕이고 기다리겠다며 돌아갔다.`;}},
+        {t:'차갑게 돌려보낸다',sub:'사이가 더 틀어진다',fn:()=>{if(!v81ok(P,t))return v81gone;fx({fame:-1});tieBond(t,-6);r.dis='sour';done('refuse',null);return `이제 와서 무슨 소용이냐며 돌려보냈다. ${n}의 어깨가 처진 채 멀어졌다.`;}}
+      ];
+    }
+    return v7sc(title,head,opts,'경쟁');
+  }};
+
+/* ---- 연간 판정 ---- */
+const V81EV=[v81games,v81camp,v81market,v81post,v81grudge];
+const v81S=P=>{P.flags=P.flags||{};const s=P.flags.v81=P.flags.v81||{};s.y=s.y||0;return s;};
+function v81cands(P){
+  const out=[];
+  tieList(P).forEach(t=>{
+    if(!v81due(P,t))return;
+    V81EV.forEach(e=>{try{if(e.ok(P,t))out.push({t,e});}catch(x){}});
+  });
+  return out;
+}
+function v81mkScene(P,t,e){
+  const s=e.mk(P,t);if(!s)return null;
+  s.live=v81live(P,t);s.v81=e.id;
+  return s;
+}
+let V81def=null;
+function v81roll(P){
+  if(!P||P.dead||P.status!=='free'||P.age<16||!v50peace(P))return;
+  const S=v81S(P);
+  if(S.y===P.year||G.q.length>=2)return;
+  const c=v81cands(P);if(!c.length)return;
+  if(Math.random()>=V81_P)return;
+  let x=Math.random()*c.reduce((a,e)=>a+e.e.w,0),pk=c[0];
+  for(const y of c){x-=y.e.w;if(x<=0){pk=y;break;}}
+  V81def={tid:pk.t.id,eid:pk.e.id};S.y=P.year;
+}
+function v81fire(P,tid,eid){
+  const pl=G.run&&G.run.plan;
+  if(!pl||!P||P.dead||P.status!=='free'||!t2ok(P))return;
+  const t=tieList(P).find(x=>x.id===tid),e=V81EV.find(x=>x.id===eid);
+  if(!t||!e||!v81due(P,t)||!e.ok(P,t))return;
+  const s=v81mkScene(P,t,e);if(!s)return;
+  t2mark(P);
+  pl.items.push({t:.1+Math.random()*.8,type:'scene',scene:s});
+  pl.items.sort((x,y)=>x.t-y.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v81roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V81def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V81def;V81def=null;if(d)v81fire(P,d.tid,d.eid);}catch(e){}
+    return r;
+  };
+})();
+/* ===== v82: 세금·공납 선택의 뒷일 (3단계 최소 기능) =====
+   기존 세금 이벤트 7종(mg_paiza·s_tax·c_tax·v60_tax_share·ko_tax·so_corvee·j_m_toll)의 선택 지점에서 v82r(...)을 불러
+   선택의 종류를 P.flags.v82 한 건에 기록한다. 기존 선택지의 문장·효과·확률·조건은 그대로다(호출만 추가).
+   기록 종류 k: 'paid'(제 몫을 낸 선택) · 'hide'(숨기거나 피한 선택) · 'deal'(관리에게 뇌물·사정 청탁으로 몫을 조정하려 한 선택). ok: 1 통함 / 0 통하지 않음 / null 해당 없음.
+   기록 한 건 규칙
+   - 생성: 유효한 기록이 없을 때만. 유효 = 후속이 끝나지 않았고(done=0) 기록한 지 TTL(paid 8년, hide·deal 12년) 이내.
+   - 유효한 동안 새 세금 선택은 기록을 덮어쓰지 않는다(무시). 후속이 끝나거나 TTL이 지나야 다음 기록을 받는다.
+   - 후속: 기록 3년 뒤부터, 평시·자유 신분·18~65세·기록할 때와 같은 문화권(초원/정주)일 때만 해마다 독립 판정(V82_P).
+     판정은 난수를 쓰지 않고 (이름·출생·기록 해·장면·올해)로 만든 값으로 한다. 따라서 후속이 실제로 일어나기 전까지 기존 난수 흐름은 달라지지 않는다.
+   - 후속은 기록당 1회(V82_MAXN). 끝나면 done=1.
+   - 같은 해에 경쟁자(v81)·인맥(v50) 후속이 이미 정해졌으면 올해는 쉰다. 장면은 실행 직전에도 기록이 유효한지 다시 확인한다.
+   기록이 없는 옛 세이브는 후속이 없다(기록을 만들어 내지 않는다). 새 능력치·새 인물·초원의 가축세는 만들지 않는다. */
+const V82_P=.12,V82_GAP=3,V82_MAXN=1;
+const V82_TTL={paid:8,hide:12,deal:12};
+const v82valid=(P,r)=>!!r&&!r.done&&P.year-r.y<=(V82_TTL[r.k]||8);
+function v82r(src,k,ok){
+  try{
+    if(!P||P.dead)return;
+    const f=P.flags=P.flags||{};
+    if(f.v82&&v82valid(P,f.v82))return; /* 아직 유효한 기록은 덮어쓰지 않는다 */
+    f.v82={k,ok:ok===undefined?null:(ok?1:0),src,y:P.year,reg:(typeof V7CG==='function'&&V7CG(P)==='steppe')?'steppe':'settled',n:0,ev:0,done:0,end:null};
+  }catch(e){}
+}
+const v82cul=P=>V7CG(P)==='steppe'?'steppe':'settled';
+const v82clerk=P=>P.pol==='goryeo'?'향리':P.pol==='song'?'아전':'하급 관리';
+/* 후속 판정용 값(난수 소비 없음) */
+function v82h(P,r){
+  const s=(P.name||'')+'|'+(P.born||P.year-P.age)+'|'+r.y+'|'+r.src+'|'+P.year+'|'+r.k;
+  let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+  h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return(h>>>0)/4294967296;
+}
+const v82gone='그 사이 사정이 달라져 이야기는 흐지부지되고 말았다.';
+const v82due=(P,r)=>v82valid(P,r)&&r.n<V82_MAXN&&P.status==='free'&&!P.dead&&P.age>=18&&P.age<=65&&v50peace(P)&&P.year-Math.max(r.y,r.ev||0)>=V82_GAP&&v82cul(P)===r.reg;
+const v82live=(P,r)=>()=>{const q=P.flags&&P.flags.v82;return !!q&&q.y===r.y&&q.src===r.src&&q.k===r.k&&v82due(P,q);};
+function v82end(r,res){const q=(P.flags&&P.flags.v82&&P.flags.v82.y===r.y&&P.flags.v82.src===r.src)?P.flags.v82:r;q.n++;q.ev=P.year;q.done=1;q.end=res;}
+/* 곁에 있는 이웃(벗) 가운데 가장 가까운 사람. 새 인물은 만들지 않는다 */
+const v82nb=P=>{
+  const L=tieList(P).filter(t=>t.kind==='friend'&&!t.cut&&!t.wed&&t.alive!==false&&tiePerson(t,P).alive!==false&&tieReach(P,t));
+  L.sort((a,b)=>(b.bond||0)-(a.bond||0));return L[0]||null;
+};
+const v82rv=P=>tieList(P).find(t=>t.kind==='rival'&&!t.cut&&t.alive!==false&&t.age>=14&&tieReach(P,t))||null;
+const v82bonus=nb=>nb?Math.max(-.08,Math.min(.08,((nb.bond||50)-50)/500)):0;
+
+/* 소재 문구(선택 당시의 일을 가리킨다) */
+const V82T={
+  hide1:{s_tax:'밭과 가축 일부를 숨겨 신고한 일',c_tax:'곡식 일부를 숨겨 세금을 덜 낸 일',j_m_toll:'통행세를 피해 샛길로 지난 일',mg_paiza:'사신 일행에게 말 몇 마리를 숨긴 일'},
+  hide0:{s_tax:'밭과 가축을 숨기다 들켜 벌금과 매질을 당한 일',c_tax:'곡식을 숨기다 들통나 벌금과 곤장을 맞은 일',mg_paiza:'사신에게 말을 숨기다 곱절로 물어낸 일'},
+  deal1:{c_tax:'관리에게 사례를 쥐여 주고 세금을 조정한 일',ko_tax:'향리에게 곡식과 술을 보내 몫을 줄인 일',so_corvee:'아전에게 줄을 대어 부역 몫을 줄인 일',j_m_toll:'통행세를 두고 관리에게 뇌물을 준 일',mg_paiza:'사신에게 사정을 말해 몫을 줄여 받은 일'},
+  deal0:{c_tax:'관리에게 사례를 건넸다가 거절당한 일',so_corvee:'아전에게 줄을 댔다가 곱절로 물어낸 일',mg_paiza:'사신에게 사정을 말했다가 더 많이 내준 일'},
+  paid:{s_tax:'몽골에 바칠 세금을 제날짜에 낸 일',c_tax:'관가의 세금을 제날짜에 낸 일',v60_tax_share:'마을 몫의 세금을 제 몫대로 낸 일',ko_tax:'향리가 걷는 세곡을 군말 없이 낸 일',so_corvee:'관아의 부역을 제 몫대로 치른 일',j_m_toll:'길목의 통행세를 정식으로 낸 일',mg_paiza:'사신 일행에게 말과 먹을거리를 넉넉히 내놓은 일'},
+  paidS:{mg_paiza:'사신 일행에게 말과 먹을거리를 넉넉히 내놓은 일',v60_tax_share:'부락에 할당된 공물을 제 몫대로 낸 일',j_m_toll:'길목의 통행세를 정식으로 낸 일'}
+};
+const v82th=(tbl,src,dflt)=>(V82T[tbl]&&V82T[tbl][src])||dflt;
+
+/* ===== ① 장부의 재조사 / 역마를 다시 헤아리는 날 (숨긴 선택의 뒷일) ===== */
+function v82mkHide(P,r){
+  const g=P.year-r.y,ok=r.ok===1,nb=v82nb(P),nm=nb?nb.name:'이웃 어른',bn=v82bonus(nb),rv=v82rv(P);
+  const live=v82live(P,r),end=(x)=>v82end(r,x);
+  if(r.reg==='steppe'){
+    const th=ok?v82th('hide1',r.src,'말을 숨긴 일'):v82th('hide0',r.src,'숨기다 들킨 일');
+    const head=ok?`역참을 맡은 관리가 이번에는 근처 천막마다 말과 가축의 수를 다시 헤아린다. ${g}년 전 ${th}은(는) 아직 들키지 않았지만, 이번에 수가 어긋나면 누구든 이유를 물을 것이다.`
+      :`역참을 맡은 관리가 이번에는 근처 천막마다 말과 가축의 수를 다시 헤아린다. ${g}년 전 ${th}은(는) 아직 천막들 사이에서 입에 오르내린다. 이번 몫을 어떻게 셈할지 관리가 {me}에게 묻는다.`;
+    return v7sc('역마를 다시 헤아리는 날',head,[
+      {t:'숨겨 둔 말을 스스로 끌어내 헤아리게 한다',sub:'재산 −, 기마가 도움이 된다',fn:()=>{if(!live())return v82gone;const c=ri(2,5);
+        if(v7roll(v7odds(['ride'],.5,200))){fx({wealth:-c,fame:2,ride:1});end('open');return '말을 스스로 끌어내자 관리는 수를 적고 더 캐묻지 않았다. 천막 사이에서 정직한 사람이라는 말이 돌았다.';}
+        fx({wealth:-c-ri(2,4)});end('open');return '말을 끌어냈지만 관리는 그동안 모자랐던 몫까지 셈하여 더 가져갔다. 더 큰 문제는 피했다.';}},
+      {t:'이웃 천막 어른에게 말 수를 함께 맞춰 달라 청한다',sub:'이웃과의 관계, 처세',fn:()=>{if(!live())return v82gone;
+        if(v7roll(v7odds(['wit'],.45,200,bn))){fx({fame:1,wit:1});if(nb)tieBond(nb,4);end('help');return `${nm}이(가) 천막 사이의 말 수를 함께 맞춰 주어 헤아림은 무사히 넘어갔다. ${nm}에게 빚을 진 셈이다.`;}
+        fx({wealth:-ri(3,6),fame:-1});if(nb)tieBond(nb,-3);end('help');return `수를 맞추려던 것이 어긋나 ${nm}까지 곤란해졌다. 몫을 더 내고서야 넘어갔다.`;}},
+      {t:'말들은 아직 산에 있다며 모른 척한다',sub:'위험, 걸리면 크게 불리하다',fn:()=>{if(!live())return v82gone;
+        if(v7roll(Math.max(.05,Math.min(.95,(ok?.55:.4)+bn)))){fx({wit:1});end('deny');return '말들은 산에 있다고 버텼고, 관리는 천막을 한 바퀴 돌고 떠났다. 한동안 가슴을 졸였다.';}
+        fx({wealth:-ri(8,13),fame:-3});end('deny');return `산에 올려 둔 말이 발각되어 몫 이상을 빼앗겼다. ${rv?rv.name+'이(가) 그 일을 아는 척 나섰다는 말도 돌았다. ':''}한동안 이름이 좋지 않게 오르내렸다.`;}}
+    ],'세금');
+  }
+  const cl=v82clerk(P);
+  const th=ok?v82th('hide1',r.src,'세금을 덜 낸 일'):v82th('hide0',r.src,'숨기다 들킨 일');
+  const head=ok?`관청에서 ${cl}이(가) 옛 장부를 새 장부와 다시 대조하고 있다. 집집마다 불려 가 숫자를 확인받는다. ${g}년 전 ${th}은(는) 아직 아무에게도 걸리지 않았지만, 숫자가 어긋나면 누구든 이유를 물을 수 있다.`
+    :`관청에서 ${cl}이(가) 옛 장부를 새 장부와 다시 대조하고 있다. 집집마다 불려 가 숫자를 확인받는다. ${g}년 전 ${th}은(는) 옛 장부에 그대로 남아 있고, 새 장부에 그 일을 어떻게 적을지 ${cl}이(가) 묻는다.`;
+  return v7sc('장부의 재조사',head,[
+    {t:'먼저 찾아가 사정을 밝히고 바로잡는다',sub:'재산 −, 지식이 도움이 된다',fn:()=>{if(!live())return v82gone;const c=ri(2,5);
+      if(v7roll(v7odds(['know'],.5,200))){fx({wealth:-c,fame:2,know:1});end('open');return ok?`스스로 장부를 바로잡겠다고 하자 ${cl}은(는) 숫자를 고쳐 적고 더 캐묻지 않았다. 몇몇 이웃은 솔직한 사람이라고 했다.`:`벌을 받은 일을 스스로 장부에 바로 적게 하자 ${cl}은(는) 다시 따지지 않았다. 지난 일이 비로소 정리된 듯했다.`;}
+      fx({wealth:-c-ri(2,4)});end('open');return `바로잡겠다고 했지만 ${cl}은(는) 이왕 온 김에 다른 항목까지 다시 따졌다. 몫은 늘었지만 더 큰 문제는 피했다.`;}},
+    {t:'이웃에게 같은 장부를 맞춰 달라고 청한다',sub:'이웃과의 관계, 처세',fn:()=>{if(!live())return v82gone;
+      if(v7roll(v7odds(['wit'],.45,200,bn))){fx({fame:1,wit:1});if(nb)tieBond(nb,4);end('help');return `${nm}이(가) 같은 장부를 두고 말을 맞춰 주어 대조는 무사히 넘어갔다. ${nm}에게 빚을 진 셈이다.`;}
+      fx({wealth:-ri(3,6),fame:-1});if(nb)tieBond(nb,-3);end('help');return `말을 맞추려던 것이 어긋나 ${nm}까지 곤란해졌다. 몫을 더 내고서야 넘어갔다.`;}},
+    {t:'모르는 일이라고 버틴다',sub:'위험, 걸리면 크게 불리하다',fn:()=>{if(!live())return v82gone;
+      if(v7roll(Math.max(.05,Math.min(.95,(ok?.55:.4)+bn)))){fx({wit:1});end('deny');return `모르는 일이라고 잡아떼자 ${cl}은(는) 증거를 찾지 못했다. 숫자는 그대로 남았다.`;}
+      fx({wealth:-ri(8,13),fame:-3});end('deny');return `버티는 사이 옛 일을 아는 이가 입을 열었다. ${rv?rv.name+'이(가) 그 일을 아는 척 나섰다는 말도 돌았다. ':''}곱절로 물어내야 했다.`;}}
+  ],'세금');
+}
+
+/* ===== ② 바뀐 담당자 / 바뀐 집사 (관리와의 거래의 뒷일) ===== */
+function v82mkDeal(P,r){
+  const g=P.year-r.y,ok=r.ok===1,live=v82live(P,r),end=(x)=>v82end(r,x),nb=v82nb(P);
+  if(r.reg==='steppe'){
+    const th=ok?v82th('deal1',r.src,'사정을 말해 몫을 줄인 일'):v82th('deal0',r.src,'사정을 말했다가 더 내준 일');
+    const head=ok?`${g}년 전 ${th}은(는) 역참을 맡던 관리의 너그러움으로 넘어갔다. 그 관리가 물러나고 노욘의 집사가 대신 몫을 정하게 되었다. 새 집사가 옛 사정을 아는지는 알 수 없다.`
+      :`${g}년 전 ${th}은(는) 그 관리의 불쾌한 기색만 남겼다. 그 관리가 물러나고 노욘의 집사가 대신 몫을 정하게 되었다. 새 집사는 옛 일에 별 뜻이 없을 수도 있다.`;
+    return v7sc('바뀐 집사',head,[
+      {t:'새 집사에게 마유주와 말 한 필을 내어 먼저 인사한다',sub:'재산 −, 처세',fn:()=>{if(!live())return v82gone;
+        if(v7roll(v7odds(['wit'],.5,200))){fx({wealth:-3,fame:1,wit:1});end('greet');return '마유주와 말 한 필을 내자 집사는 자리를 내어 주었다. 몫은 정해진 대로만 매겨졌다.';}
+        fx({wealth:-ri(5,8)});end('greet');return '선물을 받고도 집사는 옛 몫을 따져 더 받아 갔다. 인사 값만 치른 셈이다.';}},
+      {t:'노욘의 천막에서 사정을 아는 어른을 통해 말을 전한다',sub:'명성, 처세',fn:()=>{if(!live())return v82gone;
+        if(v7roll(v7odds(['wit'],.4,200,Math.min(.08,(P.fame||0)/800)))){fx({fame:1,wit:1});end('word');return '어른이 집사에게 사정을 이야기해 주어 몫이 가벼워졌다. 노욘의 천막에서도 이름이 기억되었다.';}
+        fx({fame:-1,wealth:-2});end('word');return '어른은 말을 전하기를 꺼렸고, 집사에게는 오히려 소문만 닿았다.';}},
+      {t:'정해진 몫만 내고 말을 아낀다',sub:'재산 −, 조용히 지낸다',fn:()=>{if(!live())return v82gone;
+        if(v7roll(ok?.5:.6)){fx({wealth:-ri(2,4),wit:1});end('quiet');return '정해진 몫만 내고 말을 아꼈다. 집사는 옛 일을 입에 올리지 않았다.';}
+        fx({wealth:-ri(5,8),fame:-1});end('quiet');return '말을 아끼는 모양이 집사의 눈에 거슬렸는지 몫이 늘어 있었다.';}}
+    ],'세금');
+  }
+  const cl=v82clerk(P);
+  const th=ok?v82th('deal1',r.src,'몫을 줄인 일'):v82th('deal0',r.src,'청탁이 통하지 않은 일');
+  const head=ok?`${g}년 전 ${th}은(는) 그때 ${cl}의 눈감음으로 넘어갔다. 그 ${cl}이(가) 물러나고 새 사람이 장부를 받았다. 새 ${cl}이(가) 옛 거래를 아는지 모르는지는 알 수 없다.`
+    :`${g}년 전 ${th}은(는) ${cl}의 눈 밖에 나는 것으로 끝났다. 그 ${cl}이(가) 물러나고 새 사람이 장부를 받았다. 새 ${cl}은(는) 옛 일을 모를 수도 있다.`;
+  return v7sc('바뀐 담당자',head,[
+    {t:`새 ${cl}을(를) 먼저 찾아 인사를 올린다`,sub:'재산 −, 처세',fn:()=>{if(!live())return v82gone;
+      if(v7roll(v7odds(['wit'],.5,200))){fx({wealth:-2,fame:1,wit:1});end('greet');return `새 ${cl}에게 먼저 인사하며 술과 곡식을 올렸다. 그는 옛 일을 입에 올리지 않고 장부에 이름을 무난하게 적었다.`;}
+      fx({wealth:-ri(4,7)});end('greet');return ok?`새 ${cl}은(는) 옛 거래를 아는 듯 값을 불렀다. 치르고서야 인사가 끝났다.`:`새 ${cl}은(는) 인사를 받고도 값을 올려 불렀다. 인사 값만 치른 셈이다.`;}},
+    {t:'옛일은 모른 척하고 정해진 대로만 한다',sub:'재산 −, 위험은 적다',fn:()=>{if(!live())return v82gone;
+      if(v7roll(ok?.5:.6)){fx({wit:1,fame:ok?0:1});end('quiet');return `옛일을 입에 올리지 않고 정해진 대로 냈다. 새 ${cl}은(는) 옛 장부만 따랐다.`;}
+      fx({wealth:-ri(3,6),fame:-1});end('quiet');return `정해진 대로 냈는데도 새 ${cl}은(는) 옛 일을 들춰 몫을 더 매겼다.`;}},
+    {t:`옛 ${cl}을(를) 찾아가 새 사람에게 한마디 해 달라고 청한다`,sub:'옛 인연, 지식·처세',fn:()=>{if(!live())return v82gone;
+      if(v7roll(v7odds(['know','wit'],.4,300))){fx({wealth:-1,wit:1});end('old');return `옛 ${cl}이(가) 새 사람에게 몇 마디를 건네 주었다. 이후 장부에서 이름이 순조로웠다.`;}
+      fx({wealth:-ri(2,4),fame:-1});end('old');return `옛 ${cl}은(는) 이미 힘이 없었고, 이 일이 오히려 새 사람의 귀에 들어갔다.`;}}
+  ],'세금');
+}
+
+/* ===== ③ 이름난 납세자 / 사신 숙소를 맡을 집 (성실한 납부의 뒷일) ===== */
+function v82mkPaid(P,r){
+  const g=P.year-r.y,live=v82live(P,r),end=(x)=>v82end(r,x),nb=v82nb(P),nm=nb?nb.name:'이웃 어른',bn=v82bonus(nb);
+  const fam=!!(P.flags.famine_year&&P.flags.famine_year>=P.year-1);
+  if(r.reg==='steppe'){
+    const th=v82th('paidS',r.src,'제 몫을 다한 일');
+    const head=`${g}년 전 ${th}이(가) 이웃 천막들 사이에 알려져 {me}의 천막은 인심 좋은 집으로 통한다. 올해 노욘의 집사가 사신 일행이 묵을 천막을 정하러 와서 {me}의 이름을 먼저 입에 올린다.${fam?' 혹독한 해가 지난 뒤라 가축이 줄어든 천막이 많다.':''}`;
+    return v7sc('사신 숙소를 맡을 집',head,[
+      {t:'사신 일행을 맡아 천막과 마유주를 내어 준다',sub:'재산 −, 명성',fn:()=>{if(!live())return v82gone;
+        if(v7roll(v7odds(['wit'],.5,200))){fx({fame:3,wealth:-3,wit:1});end('host');return '사신 일행이 하룻밤 머물며 마유주를 마시고 떠났다. 노욘의 집사가 {me}의 천막을 기억했다.';}
+        fx({fame:1,wealth:-ri(5,8)});end('host');return '사신 일행의 말과 시종까지 먹이느라 곳간이 크게 비었다. 이름은 올랐지만 값이 컸다.';}},
+      {t:'이번에는 다른 천막에 돌려 달라고 청한다',sub:'재산을 지키지만 평판은 달라진다',fn:()=>{if(!live())return v82gone;
+        if(v7roll(.5)){fx({wealth:ri(0,2),fame:-1});end('decline');return '다른 천막이 맡게 되었다. 말과 마유주는 지켰지만 인심 좋다던 말이 조금 줄었다.';}
+        fx({wealth:-ri(3,5),fame:-1});end('decline');return '돌려 달라 했지만 집사는 이미 이름을 적은 뒤라며 몫의 말을 더 받아 갔다. 서운한 말까지 더해졌다.';}},
+      {t:'이웃 천막과 번갈아 맡자고 한다',sub:'이웃과의 관계',fn:()=>{if(!live())return v82gone;
+        if(v7roll(v7odds(['wit'],.45,200,bn))){fx({fame:2});if(nb)tieBond(nb,5);end('share');return `${nm}의 천막과 해마다 번갈아 맡기로 했다. 짐이 나뉘고 사이도 가까워졌다.`;}
+        fx({wealth:-ri(2,4)});if(nb)tieBond(nb,-2);end('share');return '번갈아 맡자는 말이 서로 짐을 미루는 말로 들려 사이가 서먹해졌다.';}}
+    ],'세금');
+  }
+  const cl=v82clerk(P),th=v82th('paid',r.src,'제 몫을 다한 일');
+  const head=`${g}년 전 ${th}이(가) 두고두고 입에 오르내려 {me}은(는) 성실한 집으로 알려졌다. 올해 ${cl}이(가) 마을 어른들과 함께 찾아와 다음 몫을 정하는 자리에 {me}의 이름을 먼저 올린다.${fam?' 흉년 뒤라 곳간이 빈 집이 많아 어른들의 얼굴이 어둡다.':''}`;
+  return v7sc('이름난 납세자',head,[
+    {t:'이름값을 받아들여 마을 몫을 거두는 일을 거든다',sub:'명성, 부담',fn:()=>{if(!live())return v82gone;
+      if(v7roll(v7odds(['wit'],.5,200))){fx({fame:3,wit:1,wealth:-2});end('serve');return `일을 거들어 보니 이웃들 사정을 한 집씩 알게 되었다. 어른들과 ${cl} 모두 이름을 기억했다.`;}
+      fx({fame:1,wealth:-ri(4,7),hp:-2});end('serve');return '일을 맡자 못 낸 집들의 원망이 이쪽으로 돌아왔고, 모자라는 몫은 제 곳간에서 메웠다.';}},
+    {t:'몫이 늘어날까 걱정이 되어 사양한다',sub:'재산을 지키지만 평판은 달라진다',fn:()=>{if(!live())return v82gone;
+      if(v7roll(.5)){fx({wealth:ri(0,2),fame:-1});end('decline');return `사양하자 ${cl}은(는) 다른 집을 찾았다. 곳간은 지켰지만 몇몇 이웃은 서운해했다.`;}
+      fx({wealth:-ri(3,5),fame:-1});end('decline');return '사양했지만 이미 장부에 성실한 집으로 올라 있어 몫은 줄지 않았다. 서운한 말까지 더해졌다.';}},
+    {t:'이웃과 몫을 나누어 맡자고 청한다',sub:'이웃과의 관계',fn:()=>{if(!live())return v82gone;
+      if(v7roll(v7odds(['wit'],.45,200,bn))){fx({fame:2});if(nb)tieBond(nb,5);end('share');return `${nm}과(와) 몫을 나누어 맡았다. 일이 가벼워지고 사이도 한결 가까워졌다.`;}
+      fx({wealth:-ri(2,4)});if(nb)tieBond(nb,-2);end('share');return '나누어 맡자는 말이 서로 짐을 미루는 말로 들려 사이가 서먹해졌다.';}}
+  ],'세금');
+}
+const V82MK={hide:v82mkHide,deal:v82mkDeal,paid:v82mkPaid};
+
+/* ---- 연간 판정 ---- */
+let V82def=null;
+function v82roll(P){
+  if(!P||P.dead||!P.flags||!P.flags.v82)return;
+  const r=P.flags.v82;
+  if(!v82due(P,r))return;
+  const f1=P.flags.v81,f2=P.flags.v50;
+  if((f1&&f1.y===P.year)||(f2&&f2.y===P.year)||G.q.length>=2)return;
+  if(v82h(P,r)>=V82_P)return;
+  V82def={y:r.y,src:r.src,k:r.k};
+}
+function v82fire(P,d){
+  const pl=G.run&&G.run.plan,r=P&&P.flags&&P.flags.v82;
+  if(!pl||!r||P.dead||r.y!==d.y||r.src!==d.src||r.k!==d.k||!v82due(P,r))return;
+  const mk=V82MK[r.k];if(!mk)return;
+  const s=mk(P,r);if(!s)return;
+  s.live=v82live(P,r);s.v82=r.k;
+  pl.items.push({t:.1+Math.random()*.8,type:'scene',scene:s});
+  pl.items.sort((x,y)=>x.t-y.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v82roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V82def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V82def;V82def=null;if(d)v82fire(P,d);}catch(e){}
+    return r;
+  };
+})();
+/* ===== v83: 관직과 경력의 뒷일 (4단계 최소 기능) =====
+   과거에 맡았던 관직·직업이 몇 해 뒤 새 사건으로 이어진다. 새 직업·신분 제도, 새 능력치, 새 인물 시스템은 만들지 않는다.
+   기존 데이터만 읽는다: P.flags.officeHist(v39), P.peakJob·P.peakLv, 현재 P.job, 기존 인연(P.ties).
+   ① 옛 관청의 인연: officeHist 에 종료된 관직 기록이 있고 지금은 관직이 없을 때, 종료 5~12년 뒤.
+      과거 관직의 종류·임기·종료 사유(해임/사임/정리)가 문장과 판정에 반영된다. 직함의 권한·제도는 새로 정하지 않는다.
+   ② 옛 직업의 후배: 최고 직업이 전사·기술자·상인(레벨 1 이상)인데 지금은 그 직업이 아닐 때, 그 상태가 된 지 5~15년 뒤.
+      후배·제자·조직이 실제로 있었다고 단정하지 않고, 옛 일을 전해 들은 사람이 찾아온 것으로만 쓴다.
+   기록: P.flags.v83={oy:[이미 다룬 관직 기록 키],jb:[이미 다룬 직업],js:{k,y}(최고 직업과 달라진 것을 처음 본 해),ev:마지막 후속 해}.
+        관련 경력이 없는 판에는 만들지 않는다. 구세이브는 그대로 읽는다(officeHist 가 있으면 실제 이력으로 쓰고, 없으면 후속이 없다).
+   발생: 3단계(v82)와 같이 난수를 쓰지 않는 해시 판정. 후속이 실제로 일어나기 전까지 기존 난수 흐름은 달라지지 않는다.
+        자유 신분·평시·25~65세·은퇴 아님·관직 없음(①). 같은 해에 v50·v81·v82 후속이 정해졌으면 쉰다. 후속 사이 간격 3년.
+        같은 관직 기록(①)·같은 직업(②)은 한 번만. */
+const V83_PA=.15,V83_PB=.12,V83_GAP=3;
+const V83_LO=5,V83_HI=12,V83_JLO=5,V83_JHI=15;
+const V83_JOBS={soldier:1,artisan:1,merchant:1};
+const v83cul=P=>V7CG(P)==='steppe'?'steppe':'settled';
+const v83F=P=>(P.flags&&P.flags.v83)||null;
+const v83gone='그 사이 사정이 달라져 이야기는 흐지부지되고 말았다.';
+const v83okBase=P=>!!P&&!P.dead&&P.status==='free'&&!P.captive&&!(P.flags&&P.flags.retired)&&P.age>=25&&P.age<=65&&v50peace(P);
+const v83ok=P=>v83okBase(P)&&(!v83F(P)||!v83F(P).ev||P.year-v83F(P).ev>=V83_GAP);
+const v83key=e=>e.y+'-'+((e.end&&e.end.y)||0);
+/* ① 다룰 만한 관직 이력: 마지막으로 끝난 것 가운데 아직 다루지 않은 것 */
+function v83office(P){
+  const f=P.flags;if(!f||f.office||P.female)return null;
+  const H=Array.isArray(f.officeHist)?f.officeHist:[];
+  const v=v83F(P),w=f.v85,done=((v&&v.oy)||[]).concat((w&&Array.isArray(w.done))?w.done:[]); /* v85(스승의 길)가 이미 다룬 이력도 같은 키 형식이라 함께 제외 */
+  for(let i=H.length-1;i>=0;i--){
+    const e=H[i];
+    if(!e||!e.end||typeof e.y!=='number'||typeof e.end.y!=='number')continue;
+    if(done.indexOf(v83key(e))>=0)continue;
+    const g=P.year-e.end.y;
+    if(g>=V83_LO&&g<=V83_HI)return e;
+  }
+  return null;
+}
+/* ② 다룰 만한 옛 직업 */
+function v83job(P){
+  const j=P.peakJob,v=v83F(P);
+  if(!V83_JOBS[j]||!(P.peakLv>=1)||P.job===j||!v||!v.js||v.js.k!==j)return null;
+  if((v.jb||[]).indexOf(j)>=0)return null;
+  const g=P.year-v.js.y;
+  return(g>=V83_JLO&&g<=V83_JHI)?j:null;
+}
+/* 해마다 한 번: 최고 직업과 현재 직업이 달라진 시점을 기록한다(난수 없음, 관련 없는 판에는 아무것도 쓰지 않는다) */
+function v83track(P){
+  const j=P.peakJob;
+  if(V83_JOBS[j]&&P.peakLv>=1&&P.job!==j){
+    const v=v83F(P);
+    if(!v||!v.js||v.js.k!==j){
+      if((v&&v.jb||[]).indexOf(j)>=0)return;
+      const q=P.flags.v83=P.flags.v83||{oy:[],jb:[],js:null,ev:0};
+      q.js={k:j,y:P.year};
+    }
+  }else{
+    const v=v83F(P);if(v&&v.js)v.js=null;
+  }
+}
+function v83h(P,salt){
+  const s=(P.name||'')+'|'+(P.born||P.year-P.age)+'|'+salt+'|'+P.year+'|v83';
+  let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+  h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return(h>>>0)/4294967296;
+}
+function v83end(t,key,res){
+  const q=P.flags.v83=P.flags.v83||{oy:[],jb:[],js:null,ev:0};
+  if(t==='A'){q.oy=q.oy||[];if(q.oy.indexOf(key)<0)q.oy.push(key);}
+  else{q.jb=q.jb||[];if(q.jb.indexOf(key)<0)q.jb.push(key);q.js=null;}
+  q.ev=P.year;q.last=res;
+}
+const v83nb=P=>{
+  const L=tieList(P).filter(t=>t.kind==='friend'&&!t.cut&&!t.wed&&t.alive!==false&&tiePerson(t,P).alive!==false&&tieReach(P,t));
+  L.sort((a,b)=>(b.bond||0)-(a.bond||0));return L[0]||null;
+};
+const v83clerk=P=>P.pol==='goryeo'?'향리':P.pol==='song'?'아전':'하급 관리';
+const v83live=(t,key)=>()=>{
+  const P_=P;if(!v83ok(P_))return false;
+  return t==='A'?(!!v83office(P_)&&v83key(v83office(P_))===key):v83job(P_)===key;
+};
+
+/* ===== ① 옛 관청의 인연 ===== */
+function v83mkOffice(P,e){
+  const key=v83key(e),live=v83live('A',key),end=r=>v83end('A',key,r);
+  const nm=V35_OFFNAME[e.kind]||'관직',g=P.year-e.end.y,how=e.end.how;
+  const ten=Math.max(1,e.end.y-e.y),nb=v83nb(P);
+  const since=how==='dismissed'?`${g}년 전 ${nm}에서 해임된 뒤로`:how==='resigned'?`${g}년 전 ${nm} 자리를 스스로 내려놓은 뒤로`:`${g}년 전 ${nm} 자리를 잃은 뒤로`;
+  const mood=how==='dismissed'?'그때 일을 아직 기억하는 이도, 꺼리는 이도 있다.':how==='resigned'?'스스로 물러난 사람이라 말을 꺼내기가 한결 편한 듯하다.':'그 자리를 잃은 사정을 아는 이는 드물다.';
+  const long=ten>=6?` ${ten}년 가까이 그 자리에 있었던 일은 아직 사람들 사이에 남아 있다.`:'';
+  /* 종료 사유에 따라 부탁이 통할 확률이 다르다(해임은 낮고 사임은 높다) */
+  const base=how==='dismissed'?.42:how==='resigned'?.55:.48;
+  const who=v83h(P,'v'+key)<.5?'옛 동료':'옛 상관';
+  if(v83cul(P)==='steppe'){
+    const head=`${since} 관청 쪽 소식은 뜸해졌다. 그런데 올해 천막 앞에 말이 한 필 매이더니 ${who}의 인편이라는 사람이 {me}을(를) 찾아왔다. 한때 ${nm}의 자리에 있던 {me}의 말이라면 윗사람들이 들어 줄 것이라며, 일자리를 구하는 한 사람을 소개해 달라고 한다. ${mood}${long}`;
+    return v7sc('옛 관청의 인연',head,[
+      {t:'마유주를 내어 맞이하고 소개하는 말을 전해 준다',sub:'재산 −, 명성·처세',fn:()=>{if(!live())return v83gone;
+        if(v7roll(v7odds(['wit'],base,200,e.tier>=2?.04:0))){fx({fame:2,wit:1,wealth:-2});end('help');return `${who}의 부탁을 받아 소개하는 말을 전해 주었다. 일이 순조롭게 풀려 인편은 마유주를 마시고 고마워하며 떠났다.`;}
+        fx({wealth:-ri(3,6),fame:-1});end('help');return `소개한 사람이 일을 그르쳐 말을 전한 쪽까지 곤란해졌다. 값으로 말 몇 마리를 내놓고서야 넘어갔다.`;}},
+      {t:'이제는 관청 일에서 물러난 몸이라며 정중히 거절한다',sub:'조용히 지낸다, 서운한 말이 나올 수 있다',fn:()=>{if(!live())return v83gone;
+        if(v7roll(.55)){fx({wit:1});end('refuse');return '이제는 말을 전할 처지가 아니라고 하자 인편은 고개를 끄덕이고 떠났다. 천막 사이의 이야기는 더 이어지지 않았다.';}
+        fx({fame:-1});end('refuse');return '거절하자 인편은 서운한 기색으로 떠났고, 옛 인연을 모른 척한다는 말이 한동안 돌았다.';}},
+      {t:'마유주와 말 한 마디만 건네 거리를 둔다',sub:'재산 −, 위험은 적다',fn:()=>{if(!live())return v83gone;
+        if(v7roll(.6)){fx({wealth:-ri(1,3),wit:1});end('far');return '마유주를 내어 접대하고 안부만 전했다. 부탁을 들어주지 않았지만 인편도 더 청하지 않았다.';}
+        fx({wealth:-ri(2,4),fame:-1});end('far');return '안부만 전하자 인편은 말을 돌리려는 낌새를 알아챘다. 접대 값만 든 셈이 되었다.';}}
+    ],'관직');
+  }
+  const cl=v83clerk(P),conq=!isMg(P);
+  const head=`${since} 관청 쪽 소식은 뜸해졌다. 그런데 올해 ${who}의 연줄이라는 ${cl} 한 사람이 {me}을(를) 찾아왔다. 한때 ${nm}의 자리에 있던 {me}이(가) 문서에 이름을 올려 주면 일이 순조롭겠다며 보증을 청한다. ${mood}${long}${conq?' 정복자의 일을 돕던 사람이라는 눈으로 {me}을(를) 보는 이웃도 적지 않다.':''}`;
+  return v7sc('옛 관청의 인연',head,[
+    {t:'사정을 헤아려 문서에 이름을 올려 보증한다',sub:'재산 −, 명성·처세',fn:()=>{if(!live())return v83gone;
+      if(v7roll(v7odds(['know','wit'],base,300,e.tier>=2?.04:0))){fx({fame:conq?1:2,wit:1,wealth:-2});end('help');return `보증을 서 준 일이 순조롭게 풀렸다. ${cl}은(는) 고마워하며 돌아갔고, 옛 관청에서도 이름이 좋게 기억되었다.`;}
+      fx({wealth:-ri(3,6),fame:conq?-2:-1});end('help');return conq?`보증한 일이 말썽이 나 이름에 흠이 갔고, 옛 관청 사람을 돕는다던 이웃의 시선까지 더 차가워졌다.`:`보증한 일이 말썽이 나 물어줄 몫이 생겼다. 이름에도 흠이 갔다.`;}},
+    {t:'이미 관청을 떠난 몸이라며 정중히 거절한다',sub:'조용히 지낸다, 서운한 말이 나올 수 있다',fn:()=>{if(!live())return v83gone;
+      if(v7roll(.55)){fx(conq?{wit:1,fame:1}:{wit:1});end('refuse');return conq?`이미 관청을 떠났다고 하자 ${cl}은(는) 더 청하지 않았다. 이웃들은 옛 일이 다시 입에 오르지 않는 것에 오히려 안도했다.`:`이미 관청을 떠났다고 하자 ${cl}은(는) 더 청하지 않고 물러났다.`;}
+      fx({fame:-1});end('refuse');return `거절하자 ${cl}은(는) 서운한 기색으로 돌아갔고, 옛 인연을 모른 척한다는 말이 한동안 돌았다.`;}},
+    {t:'술과 곡식만 조금 보내고 말을 아낀다',sub:'재산 −, 위험은 적다',fn:()=>{if(!live())return v83gone;
+      if(v7roll(.6)){fx({wealth:-ri(1,3),wit:1});end('far');return `술과 곡식으로 안부만 전했다. 보증은 서지 않았지만 ${cl}도 더는 청하지 않았다.`;}
+      fx({wealth:-ri(2,4),fame:-1});end('far');return `안부만 전하자 ${cl}은(는) 말을 돌리려는 낌새를 알아챘다. 선물 값만 든 셈이 되었다.`;}}
+  ],'관직');
+}
+
+/* ===== ② 옛 직업의 후배 ===== */
+const V83J={
+  soldier:{
+    steppe:{title:'옛 일을 묻는 젊은이',sk:'ride',
+      head:(tt)=>`{me}이(가) 한때 ${tt}(으)로 말을 달리고 활을 쏘던 이야기를 전해 들은 젊은이가 천막을 찾아왔다. 이제 {me}은(는) 다른 일로 지내지만, 젊은이는 말 다루는 법과 활 쏘는 법을 몇 마디라도 들려 달라고 한다. 이 젊은이가 옛 일을 어디까지 아는지는 알 수 없다.`,
+      a:{t:'며칠 머물게 하며 말과 활의 요령을 일러 준다',sub:'재산 −, 기마·궁술',w:'며칠 동안 말 다루는 법과 활 쏘는 법을 일러 주었다. 젊은이는 한결 나아져 돌아갔고, 이야기가 입으로 전해졌다.',l:'일러 주었지만 젊은이는 성급해 요령을 놓쳤다. 먹이고 재운 값만 들었다.'},
+      b:{t:'아는 이웃의 천막에 소개한다',sub:'이웃과의 관계',w:'이웃의 천막에 젊은이를 소개하자 일이 순조롭게 풀렸다. 이웃에게도 면이 섰다.',l:'소개한 일이 매끄럽지 않아 이웃의 낯빛이 어두워졌다. 이웃에게 면목이 없다.'},
+      c:{t:'이제는 다른 일을 하는 몸이라며 돌려보낸다',sub:'조용히 지낸다',w:'이제는 다른 일을 하는 몸이라고 하자 젊은이는 고개를 숙이고 떠났다. 이야기는 거기서 그쳤다.',l:'돌려보내자 젊은이는 서운해했고, 옛 일을 자랑만 한다는 말이 잠시 돌았다.'}},
+    settled:{title:'옛 군영 이야기를 묻는 젊은이',sk:'arch',
+      head:(tt)=>`{me}이(가) 한때 ${tt}(으)로 군영에 있던 이야기를 전해 들은 젊은이가 찾아왔다. 이제 {me}은(는) 다른 일로 지내지만, 젊은이는 무예와 군영의 일에 대해 몇 마디라도 듣고 싶다고 한다. 이 젊은이가 옛 일을 어디까지 아는지는 알 수 없다.`,
+      a:{t:'며칠 머물게 하며 활과 몸 쓰는 요령을 일러 준다',sub:'재산 −, 궁술',w:'며칠 동안 활과 몸 쓰는 요령을 일러 주었다. 젊은이는 한결 나아져 돌아갔고, 소문이 조금 퍼졌다.',l:'일러 주었지만 젊은이는 성급해 요령을 놓쳤다. 먹이고 재운 값만 들었다.'},
+      b:{t:'아는 이에게 소개하는 글을 써 준다',sub:'이웃과의 관계',w:'소개하는 글을 받은 이가 젊은이를 받아 주었다. 소개한 쪽에도 면이 섰다.',l:'소개한 일이 매끄럽지 않아 아는 이의 낯빛이 어두워졌다. 면목이 없다.'},
+      c:{t:'이제는 다른 일을 하는 몸이라며 돌려보낸다',sub:'조용히 지낸다',w:'이제는 다른 일을 하는 몸이라고 하자 젊은이는 고개를 숙이고 떠났다. 이야기는 거기서 그쳤다.',l:'돌려보내자 젊은이는 서운해했고, 옛 일을 자랑만 한다는 말이 잠시 돌았다.'}}
+  },
+  artisan:{
+    steppe:{title:'옛 솜씨를 묻는 젊은이',sk:'craft',
+      head:(tt)=>`{me}이(가) 한때 ${tt}(으)로 안장과 천막 틀, 쇠붙이를 다루던 솜씨를 전해 들은 젊은이가 찾아왔다. 이제 {me}은(는) 다른 일로 지내지만, 젊은이는 손 보는 법을 몇 마디라도 듣고 싶다고 한다. 이 젊은이가 옛 일을 어디까지 아는지는 알 수 없다.`,
+      a:{t:'며칠 머물게 하며 손 보는 법을 일러 준다',sub:'재산 −, 기술',w:'며칠 동안 손 보는 법을 일러 주었다. 젊은이는 제법 손이 붙어 돌아갔고, 솜씨 좋은 이로 이름이 전해졌다.',l:'일러 주었지만 젊은이는 손이 서툴러 재료만 버렸다. 값만 든 셈이다.'},
+      b:{t:'아는 이웃의 천막에 소개한다',sub:'이웃과의 관계',w:'이웃의 천막에 젊은이를 소개하자 일이 순조롭게 풀렸다. 이웃에게도 면이 섰다.',l:'소개한 일이 매끄럽지 않아 이웃의 낯빛이 어두워졌다. 이웃에게 면목이 없다.'},
+      c:{t:'이제는 손을 놓은 몸이라며 돌려보낸다',sub:'조용히 지낸다',w:'이제는 손을 놓았다고 하자 젊은이는 고개를 숙이고 떠났다. 이야기는 거기서 그쳤다.',l:'돌려보내자 젊은이는 서운해했고, 솜씨를 아낀다는 말이 잠시 돌았다.'}},
+    settled:{title:'옛 솜씨를 묻는 젊은이',sk:'craft',
+      head:(tt)=>`{me}이(가) 한때 ${tt}(으)로 공방에서 일하던 솜씨를 전해 들은 젊은이가 찾아왔다. 이제 {me}은(는) 다른 일로 지내지만, 젊은이는 손 보는 법을 몇 마디라도 듣고 싶다고 한다. 이 젊은이가 옛 일을 어디까지 아는지는 알 수 없다.`,
+      a:{t:'며칠 머물게 하며 손 보는 법을 일러 준다',sub:'재산 −, 기술',w:'며칠 동안 손 보는 법을 일러 주었다. 젊은이는 제법 손이 붙어 돌아갔고, 솜씨 좋은 이로 이름이 전해졌다.',l:'일러 주었지만 젊은이는 손이 서툴러 재료만 버렸다. 값만 든 셈이다.'},
+      b:{t:'아는 공방에 소개하는 글을 써 준다',sub:'이웃과의 관계',w:'소개하는 글을 받은 공방이 젊은이를 받아 주었다. 소개한 쪽에도 면이 섰다.',l:'소개한 일이 매끄럽지 않아 공방 쪽의 낯빛이 어두워졌다. 면목이 없다.'},
+      c:{t:'이제는 손을 놓은 몸이라며 돌려보낸다',sub:'조용히 지낸다',w:'이제는 손을 놓았다고 하자 젊은이는 고개를 숙이고 떠났다. 이야기는 거기서 그쳤다.',l:'돌려보내자 젊은이는 서운해했고, 솜씨를 아낀다는 말이 잠시 돌았다.'}}
+  },
+  merchant:{
+    steppe:{title:'옛 장삿길을 묻는 젊은이',sk:'wit',
+      head:(tt)=>`{me}이(가) 한때 ${tt}(으)로 먼 길을 오가며 장사하던 이야기를 전해 들은 젊은이가 찾아왔다. 이제 {me}은(는) 다른 일로 지내지만, 젊은이는 길과 흥정에 대해 몇 마디라도 듣고 싶다고 한다. 이 젊은이가 옛 일을 어디까지 아는지는 알 수 없다.`,
+      a:{t:'며칠 머물게 하며 길과 흥정의 요령을 일러 준다',sub:'재산 −, 처세',w:'며칠 동안 길과 흥정의 요령을 일러 주었다. 젊은이는 제법 눈이 트여 돌아갔고, 장삿길에서 이름이 오르내렸다.',l:'일러 주었지만 젊은이는 흥정을 가볍게 여겼다. 먹이고 재운 값만 들었다.'},
+      b:{t:'아는 대상의 어른에게 소개한다',sub:'이웃과의 관계',w:'대상의 어른에게 젊은이를 소개하자 일이 순조롭게 풀렸다. 소개한 쪽에도 면이 섰다.',l:'소개한 일이 매끄럽지 않아 그 어른의 낯빛이 어두워졌다. 면목이 없다.'},
+      c:{t:'이제는 장사를 접은 몸이라며 돌려보낸다',sub:'조용히 지낸다',w:'이제는 장사를 접었다고 하자 젊은이는 고개를 숙이고 떠났다. 이야기는 거기서 그쳤다.',l:'돌려보내자 젊은이는 서운해했고, 요령을 아낀다는 말이 잠시 돌았다.'}},
+    settled:{title:'옛 장삿길을 묻는 젊은이',sk:'wit',
+      head:(tt)=>`{me}이(가) 한때 ${tt}(으)로 장터에서 거래하던 이야기를 전해 들은 젊은이가 찾아왔다. 이제 {me}은(는) 다른 일로 지내지만, 젊은이는 거래와 장부 보는 법에 대해 몇 마디라도 듣고 싶다고 한다. 이 젊은이가 옛 일을 어디까지 아는지는 알 수 없다.`,
+      a:{t:'며칠 머물게 하며 거래와 장부의 요령을 일러 준다',sub:'재산 −, 처세',w:'며칠 동안 거래와 장부 보는 요령을 일러 주었다. 젊은이는 제법 눈이 트여 돌아갔고, 장터에서 이름이 오르내렸다.',l:'일러 주었지만 젊은이는 흥정을 가볍게 여겼다. 먹이고 재운 값만 들었다.'},
+      b:{t:'아는 거래처에 소개하는 글을 써 준다',sub:'이웃과의 관계',w:'소개하는 글을 받은 거래처가 젊은이를 받아 주었다. 소개한 쪽에도 면이 섰다.',l:'소개한 일이 매끄럽지 않아 거래처의 낯빛이 어두워졌다. 면목이 없다.'},
+      c:{t:'이제는 장사를 접은 몸이라며 돌려보낸다',sub:'조용히 지낸다',w:'이제는 장사를 접었다고 하자 젊은이는 고개를 숙이고 떠났다. 이야기는 거기서 그쳤다.',l:'돌려보내자 젊은이는 서운해했고, 요령을 아낀다는 말이 잠시 돌았다.'}}
+  }
+};
+function v83mkJob(P,j){
+  const d=V83J[j][v83cul(P)],live=v83live('B',j),end=r=>v83end('B',j,r);
+  const tt=String((titles(P,j)||[])[Math.max(0,P.peakLv)]||(JOBS[j]&&JOBS[j].name)||'').replace(/\(.*?\)/g,''); /* 괄호 병기는 뺀다(조사 보정용) */
+  const lvb=Math.min(.06,Math.max(0,(P.peakLv-1)*.03)); /* 높이 올랐던 사람일수록 말에 무게가 실린다 */
+  const nb=v83nb(P),nm=nb?nb.name:'아는 이';
+  const k=d.sk;
+  const tail=P.peakLv>=3?' 높은 자리까지 올랐던 이름이라 젊은이의 눈빛이 남다르다.':'';
+  return v7sc(d.title,d.head(tt)+tail,[
+    {t:d.a.t,sub:d.a.sub,fn:()=>{if(!live())return v83gone;
+      if(v7roll(v7odds([k],.5,200,lvb))){fx({fame:2,wealth:-1,[k]:1});end('teach');return d.a.w;}
+      fx({wealth:-ri(2,4)});end('teach');return d.a.l;}},
+    {t:d.b.t,sub:d.b.sub,fn:()=>{if(!live())return v83gone;
+      if(v7roll(v7odds(['wit'],.45,200,lvb+(nb?Math.max(-.08,Math.min(.08,((nb.bond||50)-50)/500)):0)))){fx({fame:1,wit:1});if(nb)tieBond(nb,3);end('intro');return d.b.w+(nb?` ${nm}도 한마디 거들었다.`:'');}
+      fx({wealth:-ri(1,3),fame:-1});if(nb)tieBond(nb,-2);end('intro');return d.b.l;}},
+    {t:d.c.t,sub:d.c.sub,fn:()=>{if(!live())return v83gone;
+      if(v7roll(.55)){fx({wit:1});end('refuse');return d.c.w;}
+      fx({fame:-1});end('refuse');return d.c.l;}}
+  ],j==='merchant'?'장사':j==='artisan'?'기술':'군영');
+}
+
+/* ---- 연간 판정 ---- */
+let V83def=null;
+function v83roll(P){
+  if(!P||P.dead||!P.flags)return;
+  v83track(P);
+  if(!v83ok(P))return;
+  const f=P.flags;
+  if((f.v81&&f.v81.y===P.year)||(f.v50&&f.v50.y===P.year)||V82def||G.q.length>=2)return;
+  const e=v83office(P);
+  if(e&&v83h(P,'A'+v83key(e))<V83_PA){V83def={t:'A',key:v83key(e)};return;}
+  const j=v83job(P);
+  if(j&&v83h(P,'B'+j)<V83_PB){V83def={t:'B',key:j};}
+}
+function v83fire(P,d){
+  const pl=G.run&&G.run.plan;
+  if(!pl||!P||P.dead||!v83ok(P))return;
+  let s=null;
+  if(d.t==='A'){const e=v83office(P);if(!e||v83key(e)!==d.key)return;s=v83mkOffice(P,e);}
+  else{if(v83job(P)!==d.key)return;s=v83mkJob(P,d.key);}
+  if(!s)return;
+  s.live=v83live(d.t,d.key);s.v83=d.t;
+  pl.items.push({t:.1+Math.random()*.8,type:'scene',scene:s});
+  pl.items.sort((x,y)=>x.t-y.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v83roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V83def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V83def;V83def=null;if(d)v83fire(P,d);}catch(e){}
+    return r;
+  };
+})();
+/* ===== v84: 손의 일에서 장사로 (6단계 최소 기능) =====
+   기존 직업에서 쌓은 솜씨를 직접 팔러 나서는 제안 3종. 별도 사건이며 기존 직업 전환 경로(목민 중심 careerCheck·c_career_change)는 건드리지 않는다.
+   경로 A2M 기술자(artisan) → 상인(merchant)   : 남성 · 처세 30 이상(기존 c_career_change 의 상인 조건과 같다)
+   경로 W2T 길쌈(weaver) → 장터 상인(trader_f)  : 여성 · 처세 32 이상 · 서역 문화권(V7CG 'west') 제외(기존 c_career_change_f 의 조건 그대로)
+   경로 D2T 염색(dyer)   → 장터 상인(trader_f)  : 위와 같다
+   기술자 여성·길쌈/염색 남성은 대상이 아니다(기존 직업 성별 구분 유지). 직업 레벨 1 이상(경력이 있는 사람)·자유 신분·25~55세·평시·은퇴 아님·관직 없음.
+   선택지 3: 새 직업으로 전환(레벨 0에서 시작, 전환을 고른 경우에만 직업이 바뀐다) / 본업을 지키며 일부만 내다 판다(직업 유지) / 거절한다(직업 유지).
+   기록: P.flags.v84={done:[이미 다룬 경로],ev:마지막 해,last:'switch'|'keep'|'decline'}. 경로당 한 번. 전환·유지·거절 모두 done 에 넣는다.
+   발생: 3단계·4단계와 같은 난수 없는 해시 판정(V84_P). 같은 해 v50·v81·v82·v83 이 정해졌으면 쉰다. 대상이 아닌 판은 난수 소비가 없다. 새 능력치·경제 시스템 없음.
+   peakJob·peakLv 는 setJob 이 기존 규칙대로 다룬다(레벨 0 전환은 최고 기록을 낮추지 않는다). */
+const V84_P=.05;
+const V84R={
+  A2M:{from:'artisan',to:'merchant',
+    ok:P=>!P.female&&v7sk('wit')>=30,
+    steppe:{title:'직접 싣고 가는 길',
+      head:tt=>`{me}이(가) ${tt}(으)로 만든 안장과 쇠붙이, 가죽 물건은 이웃 천막들 사이에서 솜씨 좋다고 알려져 있다. 올해 대상이 쉬어 가는 길목에서 한 상인이 {me}의 물건을 눈여겨보더니, 만든 것을 직접 싣고 먼 곳의 장에 내다 팔아 보라고 권한다. 손으로 만드는 일과 값을 흥정하는 일은 다르다는 말도 덧붙인다.`,
+      a:{t:'만든 물건을 직접 싣고 장삿길에 나선다',sub:'새 직업(상인), 손 일은 줄어든다',w:'어디가 튼튼하고 어디를 손보면 되는지 아는 사람의 말이라 사는 이가 고개를 끄덕였다. 안장 하나를 팔고 나니 다음 흥정은 한결 쉬웠다.',l:'처음 나선 길에서 값을 잘못 불러 밑졌다. 물건의 흠을 아는 만큼 값을 깎는 말에 약해 흥정이 서툴렀다.'},
+      b:{t:'본업을 지키며 남는 물건만 내다 판다',sub:'직업 유지, 작은 이익',w:'본업은 그대로 두고 남는 물건만 길 가는 상인에게 넘겼다. 작지만 쏠쏠한 값이 들어왔다.',n:'남는 물건을 내놓았지만 값을 후하게 쳐 주는 이가 없어 그냥 거두어들였다.'},
+      c:{t:'손으로 만드는 일에 남겠다며 사양한다',sub:'직업 유지, 솜씨를 더 갈고닦는다',r:'상인은 아쉬워하며 떠났다. {me}은(는) 값을 따지는 일보다 손에 쥔 연장을 믿기로 했고, 그날 밤 늦도록 물건을 다듬었다.'}},
+    settled:{title:'직접 내다 파는 길',
+      head:tt=>`{me}이(가) ${tt}(으)로 만든 물건은 공방 문턱을 넘나드는 이들 사이에서 솜씨 좋다고 알려져 있다. 올해 장터에서 오래 장사해 온 한 상인이 {me}의 물건을 눈여겨보더니, 공방에 앉아 맡기만 하지 말고 직접 만든 것을 떼어다 팔아 보라고 권한다. 손으로 만드는 일과 값을 흥정하는 일은 다르다는 말도 덧붙인다.`,
+      a:{t:'만든 물건을 직접 들고 장터에서 장사한다',sub:'새 직업(상인), 손 일은 줄어든다',w:'어디가 튼튼하고 어디를 손보면 되는지 아는 사람의 말이라 사는 이가 고개를 끄덕였다. 첫 물건을 팔고 나니 다음 흥정은 한결 쉬웠다.',l:'처음 나선 장터에서 값을 잘못 불러 밑졌다. 물건의 흠을 아는 만큼 값을 깎는 말에 약해 흥정이 서툴렀다.'},
+      b:{t:'본업을 지키며 남는 물건만 내다 판다',sub:'직업 유지, 작은 이익',w:'본업은 그대로 두고 남는 물건만 장터 상인에게 넘겼다. 작지만 쏠쏠한 값이 들어왔다.',n:'남는 물건을 내놓았지만 값을 후하게 쳐 주는 이가 없어 그냥 거두어들였다.'},
+      c:{t:'공방 일에 남겠다며 사양한다',sub:'직업 유지, 솜씨를 더 갈고닦는다',r:'상인은 아쉬워하며 떠났다. {me}은(는) 값을 따지는 일보다 손에 쥔 연장을 믿기로 했고, 그날 밤 늦도록 물건을 다듬었다.'}}
+  },
+  W2T:{from:'weaver',to:'trader_f',
+    ok:P=>!!P.female&&v7sk('wit')>=32&&V7CG(P)!=='west',
+    steppe:{title:'천을 들고 장에 나가는 길',
+      head:tt=>`{me}이(가) ${tt}(으)로 짠 천과 눌러 만든 펠트는 이웃 천막들 사이에서 솜씨 좋다고 알려져 있다. 올해 장이 서는 곳(정착지의 시장이나 대상이 쉬어 가는 곳)에 다녀온 이웃이 {me}의 천과 펠트를 직접 가져가 팔아 보라고 권한다. 짜는 일과 파는 일은 다르다는 말도 덧붙인다.`,
+      a:{t:'짠 천과 펠트를 가지고 장에 직접 나선다',sub:'새 직업(장터 상인), 짜는 일은 줄어든다',w:'올이 고르고 두께가 알맞은 천이라 만져 본 사람이 먼저 값을 물었다. 짜 본 사람이 하는 말이라 설명이 막힘없었고, 하루 만에 가져온 천이 거의 다 나갔다.',l:'처음 나선 장에서 값을 잘못 불러 밑졌다. 공들여 짠 천이라 싸게 넘기기 아까워하다 손님을 놓쳤다.'},
+      b:{t:'본업을 지키며 남는 천만 장에 내놓는다',sub:'직업 유지, 작은 이익',w:'본업은 그대로 두고 남는 천만 이웃 편에 장에 내보냈다. 작지만 쏠쏠한 값이 돌아왔다.',n:'남는 천을 내보냈지만 값을 후하게 쳐 주는 이가 없어 그대로 돌아왔다.'},
+      c:{t:'짜는 일에 남겠다며 사양한다',sub:'직업 유지, 솜씨를 더 갈고닦는다',r:'이웃은 아쉬워하며 돌아갔다. {me}은(는) 값을 따지는 일보다 베틀 앞이 편하다며, 그날 저녁도 실을 골랐다.'}},
+    settled:{title:'천을 들고 장터에 나가는 길',
+      head:tt=>`{me}이(가) ${tt}(으)로 짠 천은 이웃들 사이에서 솜씨 좋다고 알려져 있다. 올해 장터에서 좌판을 펴는 이웃이 {me}의 천을 떼어다 팔다가, 이왕이면 직접 좌판을 펴 보라고 권한다. 짜는 일과 파는 일은 다르다는 말도 덧붙인다.`,
+      a:{t:'짠 천을 가지고 장터에 직접 좌판을 편다',sub:'새 직업(장터 상인), 짜는 일은 줄어든다',w:'올이 고르고 두께가 알맞은 천이라 만져 본 사람이 먼저 값을 물었다. 짜 본 사람이 하는 말이라 설명이 막힘없었고, 하루 만에 가져온 천이 거의 다 나갔다.',l:'처음 편 좌판에서 값을 잘못 불러 밑졌다. 공들여 짠 천이라 싸게 넘기기 아까워하다 손님을 놓쳤다.'},
+      b:{t:'본업을 지키며 남는 천만 내다 판다',sub:'직업 유지, 작은 이익',w:'본업은 그대로 두고 남는 천만 이웃 좌판에 얹어 팔았다. 작지만 쏠쏠한 값이 돌아왔다.',n:'남는 천을 내놓았지만 값을 후하게 쳐 주는 이가 없어 그대로 돌아왔다.'},
+      c:{t:'짜는 일에 남겠다며 사양한다',sub:'직업 유지, 솜씨를 더 갈고닦는다',r:'이웃은 아쉬워하며 돌아갔다. {me}은(는) 값을 따지는 일보다 베틀 앞이 편하다며, 그날 저녁도 실을 골랐다.'}}
+  },
+  D2T:{from:'dyer',to:'trader_f',
+    ok:P=>!!P.female&&v7sk('wit')>=32&&V7CG(P)!=='west',
+    steppe:{title:'색을 입힌 천을 들고 장에 나가는 길',
+      head:tt=>`{me}이(가) ${tt}(으)로 물들인 천은 이웃 천막들 사이에서 빛깔이 곱다고 알려져 있다. 올해 장이 서는 곳(정착지의 시장이나 대상이 쉬어 가는 곳)에 다녀온 이웃이 {me}이(가) 물들인 천을 직접 가져가 팔아 보라고 권한다. 염료를 다루는 일과 값을 흥정하는 일은 다르다는 말도 덧붙인다.`,
+      a:{t:'물들인 천을 가지고 장에 직접 나선다',sub:'새 직업(장터 상인), 염색은 줄어든다',w:'어떤 염료가 오래가고 어느 빛이 잘 바래는지 아는 사람의 말이라 사는 이가 믿고 값을 쳤다. 고운 빛깔의 천이 먼저 나갔다.',l:'처음 나선 장에서 값을 잘못 불러 밑졌다. 염료 값을 아는 만큼 깎아 달라는 말에 약해 흥정이 서툴렀다.'},
+      b:{t:'본업을 지키며 남는 천만 장에 내놓는다',sub:'직업 유지, 작은 이익',w:'본업은 그대로 두고 남는 천만 이웃 편에 장에 내보냈다. 작지만 쏠쏠한 값이 돌아왔다.',n:'남는 천을 내보냈지만 값을 후하게 쳐 주는 이가 없어 그대로 돌아왔다.'},
+      c:{t:'염색 일에 남겠다며 사양한다',sub:'직업 유지, 솜씨를 더 갈고닦는다',r:'이웃은 아쉬워하며 돌아갔다. {me}은(는) 값을 따지는 일보다 염료 단지 곁이 편하다며, 그날도 새 빛깔을 시험했다.'}},
+    settled:{title:'색을 입힌 천을 들고 장터에 나가는 길',
+      head:tt=>`{me}이(가) ${tt}(으)로 물들인 천은 이웃들 사이에서 빛깔이 곱다고 알려져 있다. 올해 장터에서 좌판을 펴는 이웃이 {me}이(가) 물들인 천을 떼어다 팔다가, 이왕이면 직접 좌판을 펴 보라고 권한다. 염료를 다루는 일과 값을 흥정하는 일은 다르다는 말도 덧붙인다.`,
+      a:{t:'물들인 천을 가지고 장터에 직접 좌판을 편다',sub:'새 직업(장터 상인), 염색은 줄어든다',w:'어떤 염료가 오래가고 어느 빛이 잘 바래는지 아는 사람의 말이라 사는 이가 믿고 값을 쳤다. 고운 빛깔의 천이 먼저 나갔다.',l:'처음 편 좌판에서 값을 잘못 불러 밑졌다. 염료 값을 아는 만큼 깎아 달라는 말에 약해 흥정이 서툴렀다.'},
+      b:{t:'본업을 지키며 남는 천만 내다 판다',sub:'직업 유지, 작은 이익',w:'본업은 그대로 두고 남는 천만 이웃 좌판에 얹어 팔았다. 작지만 쏠쏠한 값이 돌아왔다.',n:'남는 천을 내놓았지만 값을 후하게 쳐 주는 이가 없어 그대로 돌아왔다.'},
+      c:{t:'염색 일에 남겠다며 사양한다',sub:'직업 유지, 솜씨를 더 갈고닦는다',r:'이웃은 아쉬워하며 돌아갔다. {me}은(는) 값을 따지는 일보다 염료 단지 곁이 편하다며, 그날도 새 빛깔을 시험했다.'}}
+  }
+};
+const v84gone='그 사이 사정이 달라져 이야기는 흐지부지되고 말았다.';
+const v84cul=P=>V7CG(P)==='steppe'?'steppe':'settled';
+const v84F=P=>(P.flags&&P.flags.v84)||null;
+/* 지금 열 수 있는 경로 키(없으면 null). 대상 직업·성별·레벨·능력치·문화권·상태를 모두 본다 */
+function v84route(P){
+  if(!P||P.dead||!P.flags||P.status!=='free'||P.captive||P.flags.retired||P.flags.office)return null;
+  if(P.age<25||P.age>55||!(P.lv>=1)||!v50peace(P))return null;
+  const done=(v84F(P)&&v84F(P).done)||[];
+  for(const k of ['A2M','W2T','D2T']){
+    const r=V84R[k];
+    if(P.job===r.from&&done.indexOf(k)<0&&r.ok(P))return k;
+  }
+  return null;
+}
+function v84h(P,k){
+  const s=(P.name||'')+'|'+(P.born||P.year-P.age)+'|'+k+'|'+P.year+'|v84';
+  let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+  h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return(h>>>0)/4294967296;
+}
+function v84end(k,res){
+  const q=P.flags.v84=P.flags.v84||{done:[],ev:0,last:''};
+  q.done=q.done||[];if(q.done.indexOf(k)<0)q.done.push(k);q.ev=P.year;q.last=res;
+}
+const v84live=k=>()=>v84route(P)===k;
+function v84mk(P,k){
+  const r=V84R[k],d=r[v84cul(P)],live=v84live(k);
+  const tt=String((titles(P,r.from)||[])[Math.max(0,P.lv)]||(JOBS[r.from]&&JOBS[r.from].name)||'').replace(/\(.*?\)/g,'');
+  return v7sc(d.title,d.head(tt),[
+    {t:d.a.t,sub:d.a.sub,fn:()=>{if(!live())return v84gone;
+      const win=v7roll(v7odds(['wit','craft'],.4,300));
+      /* 전환을 고른 경우에만 직업이 바뀐다(성공·실패와 상관없이 새 일에서 레벨 0으로 시작) */
+      setJob(r.to,0);addLog((titles(P,r.to)||[])[0]+'(으)로 새 길을 걷기 시작했다.');
+      if(win)fx({wealth:3,wit:1,fame:1});else fx({wealth:-3});
+      v84end(k,'switch');return win?d.a.w:d.a.l;}},
+    {t:d.b.t,sub:d.b.sub,fn:()=>{if(!live())return v84gone;
+      const win=v7roll(.6);
+      if(win)fx({wealth:ri(1,3)});
+      v84end(k,'keep');return win?d.b.w:d.b.n;}},
+    {t:d.c.t,sub:d.c.sub,fn:()=>{if(!live())return v84gone;
+      fx({craft:1});v84end(k,'decline');return d.c.r;}}
+  ],r.to==='merchant'?'장사':'생업');
+}
+
+/* ---- 연간 판정 ---- */
+let V84def=null;
+function v84roll(P){
+  if(!P||P.dead||!P.flags)return;
+  const k=v84route(P);if(!k)return;
+  const f=P.flags;
+  if((f.v81&&f.v81.y===P.year)||(f.v50&&f.v50.y===P.year)||V82def||V83def||G.q.length>=2)return;
+  if(v84h(P,k)<V84_P)V84def=k;
+}
+function v84fire(P,k){
+  const pl=G.run&&G.run.plan;
+  if(!pl||!P||P.dead||v84route(P)!==k)return;
+  const s=v84mk(P,k);if(!s)return;
+  s.live=v84live(k);s.v84=k;
+  pl.items.push({t:.1+Math.random()*.8,type:'scene',scene:s});
+  pl.items.sort((x,y)=>x.t-y.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v84roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V84def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V84def;V84def=null;if(d)v84fire(P,d);}catch(e){}
+    return r;
+  };
+})();
+/* ===== v85: 관직에서 물러난 뒤 스승의 길 (7단계 최소 기능) =====
+   기존 직업 '스승(tutor)'을 취득하는 새 경로 하나만 더한다. 스승의 수입·능력치·직함·이벤트와 기존 직업 취득 조건·관직 임명/해임/사임 조건은 건드리지 않는다.
+   대상: P.flags.officeHist 에 종료된 관직 기록이 있는 남성(관직 이력은 남성만 생긴다), 지금은 관직 없음, 그 관직이 끝난 지 3~10년,
+         지식 45 이상, 직업이 목민·행정관·통역·기술자·상인·대장장이·의원·사냥꾼 중 하나(귀족·전사·구레겐·이미 스승이면 제외),
+         자유 신분·포로 아님·은퇴 아님·28~60세·평시.
+   문화권(V7CG): 동아시아권(금·서하·고려 'east')·강남(송 'jiangnan')·오아시스(위구르, 이슬람 아님 'oasis')만. 초원(몽골계)·이슬람권('muslim')·서방('west')은 제외한다.
+        이슬람권·서방은 글방·가르침이 있었을 수 있으나 이 게임의 관직·교육 소재를 아직 조사하지 않아 확대하지 않는다(보고서에 따로 표시).
+   기록: P.flags.v85={done:[관직 이력 키],ev:마지막 해,last:'teach'|'keep'|'decline'}. 어떤 대답을 해도 그 관직 이력은 소진된다(거절·유지 뒤 같은 이력으로 다시 묻지 않는다).
+        같은 이력으로 v83 의 '옛 관청의 인연'이 따로 나올 수 있으나 해마다 하나만 나오고, v85 는 v83·v84 의 마지막 후속과 3년 간격을 둔다.
+   발생: 난수 없는 해시 판정(V85_P). 같은 해 v50·v81·v82·v83·v84 가 정해졌으면 쉰다(가장 낮은 순위). 대상이 아닌 판은 난수를 쓰지 않는다. */
+const V85_P=.15,V85_LO=3,V85_HI=10,V85_GAP=3;
+const V85_CG={east:1,jiangnan:1,oasis:1};
+const V85_JOBS={herder:1,admin:1,interp:1,artisan:1,merchant:1,smith:1,physician:1,hunter:1};
+const v85gone='그 사이 사정이 달라져 이야기는 흐지부지되고 말았다.';
+const v85F=P=>(P.flags&&P.flags.v85)||null;
+const v85key=e=>e.y+'-'+((e.end&&e.end.y)||0);
+function v85entry(P){
+  const f=P.flags;if(!f||f.office||P.female||!Array.isArray(f.officeHist))return null;
+  const v=v85F(P),done=(v&&v.done)||[];
+  for(let i=f.officeHist.length-1;i>=0;i--){
+    const e=f.officeHist[i];
+    if(!e||!e.end||typeof e.y!=='number'||typeof e.end.y!=='number')continue;
+    if(done.indexOf(v85key(e))>=0)continue;
+    const g=P.year-e.end.y;
+    if(g>=V85_LO&&g<=V85_HI)return e;
+  }
+  return null;
+}
+/* 지금 이 사람에게 열 수 있는 관직 이력(없으면 null) */
+function v85ok(P){
+  if(!P||P.dead||!P.flags||P.female||P.status!=='free'||P.captive||P.flags.retired||P.flags.office)return null;
+  if(P.age<28||P.age>60||!v50peace(P)||!V85_CG[V7CG(P)]||!V85_JOBS[P.job]||v7sk('know')<45)return null;
+  const gap=Math.max((P.flags.v83&&P.flags.v83.ev)||0,(P.flags.v84&&P.flags.v84.ev)||0,(v85F(P)&&v85F(P).ev)||0);
+  if(gap&&P.year-gap<V85_GAP)return null;
+  return v85entry(P);
+}
+function v85h(P,k){
+  const s=(P.name||'')+'|'+(P.born||P.year-P.age)+'|'+k+'|'+P.year+'|v85';
+  let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+  h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return(h>>>0)/4294967296;
+}
+function v85end(key,res){
+  const q=P.flags.v85=P.flags.v85||{done:[],ev:0,last:''};
+  q.done=q.done||[];if(q.done.indexOf(key)<0)q.done.push(key);q.ev=P.year;q.last=res;
+}
+const v85live=key=>()=>{const e=v85ok(P);return !!e&&v85key(e)===key;};
+function v85mk(P,e){
+  const key=v85key(e),live=v85live(key),end=r=>v85end(key,r);
+  const nm=(typeof V35_OFFNAME!=='undefined'&&V35_OFFNAME[e.kind])||'관직',g=P.year-e.end.y,how=e.end.how;
+  const oas=V7CG(P)==='oasis';
+  const since=how==='dismissed'?`${g}년 전 ${nm}에서 해임된 뒤로`:how==='resigned'?`${g}년 전 ${nm} 자리를 스스로 내려놓은 뒤로`:`${g}년 전 ${nm} 자리를 잃은 뒤로`;
+  const mood=how==='dismissed'?'그때 일을 아는 이들 가운데에도 글 솜씨만큼은 인정하는 사람이 있다.':how==='resigned'?'스스로 물러난 사람이라 부탁을 꺼내기가 한결 편한 듯하다.':'그 자리를 잃은 사정을 아는 이는 드물다.';
+  const place=oas?'이웃 어른들이 아이들에게 글자와 문서 쓰는 법을 가르쳐 줄 사람을 찾고 있다':'이웃 어른들이 아이들에게 글을 가르쳐 줄 사람을 찾고 있다';
+  const head=`${since} 관청의 일과는 멀어졌지만, 문서를 쓰고 장부를 맞추고 글을 읽던 {me}의 솜씨는 이웃에게 아직 알려져 있다. 올해 ${place}. 그들은 {me}이(가) 훈장 노릇을 맡아 주었으면 한다. ${mood}`;
+  return v7sc('아이들을 가르쳐 달라는 청',head,[
+    {t:'작은 글방을 열어 스승의 길을 받아들인다',sub:'새 직업(글방 선생), 레벨 0에서 시작',fn:()=>{if(!live())return v85gone;
+      const win=v7roll(v7odds(['know','wit'],.45,300));
+      setJob('tutor',0);addLog((titles(P,'tutor')||[])[0]+'(으)로 새 길을 걷기 시작했다.');
+      if(win)fx({fame:2,know:1,wit:1});else fx({wealth:-2});
+      end('teach');
+      return win?`관청에서 문서를 쓰고 장부를 맞추던 손으로 글자를 가르치니, 글만이 아니라 셈과 문서 쓰는 법까지 한꺼번에 배울 수 있다는 소문이 났다. 배우러 오는 아이가 하나둘 늘었다.`
+        :`관청 말투로 글을 가르치다 보니 아이들이 어려워했고, 몇몇 집은 아이를 데려갔다. 가르치는 일은 문서를 쓰는 일과 다르다는 것을 처음 알았다.`;}},
+    {t:'지금의 생업을 지키며 짬짬이 글을 일러 준다',sub:'직업 유지, 작은 사례',fn:()=>{if(!live())return v85gone;
+      const win=v7roll(.6);
+      if(win)fx({wealth:ri(1,2)});
+      end('keep');
+      return win?'생업은 그대로 두고 틈나는 대로 이웃 아이들에게 글을 일러 주었다. 작은 사례가 곡식과 천으로 돌아왔다.'
+        :'틈나는 대로 글을 일러 주려 했지만 생업에 쫓겨 자리가 오래 이어지지 못했다.';}},
+    {t:'관청 일은 이미 끝났다며 정중히 거절한다',sub:'직업 유지, 조용히 지낸다',fn:()=>{if(!live())return v85gone;
+      fx({wit:1});end('decline');
+      return how==='dismissed'?'다시 사람들 앞에 서고 싶지 않다고 하자 이웃들은 더 권하지 않았다. 지난 일은 조용히 묻어 두기로 했다.'
+        :'이미 관청 일을 놓은 몸이라 사람을 가르칠 처지가 못 된다고 하자 이웃들은 아쉬워하며 물러났다.';}}
+  ],'생업');
+}
+
+/* ---- 연간 판정 ---- */
+let V85def=null;
+function v85roll(P){
+  const e=v85ok(P);if(!e)return;
+  const f=P.flags;
+  if((f.v81&&f.v81.y===P.year)||(f.v50&&f.v50.y===P.year)||V82def||V83def||V84def||G.q.length>=2)return;
+  if(v85h(P,v85key(e))<V85_P)V85def=v85key(e);
+}
+function v85fire(P,key){
+  const pl=G.run&&G.run.plan;
+  if(!pl||!P||P.dead)return;
+  const e=v85ok(P);if(!e||v85key(e)!==key)return;
+  const s=v85mk(P,e);if(!s)return;
+  s.live=v85live(key);s.v85=1;
+  pl.items.push({t:.1+Math.random()*.8,type:'scene',scene:s});
+  pl.items.sort((x,y)=>x.t-y.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v85roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V85def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V85def;V85def=null;if(d)v85fire(P,d);}catch(e){}
+    return r;
+  };
+})();
+/* ===== v86: 조드 뒤의 이웃 (9-2단계 최소 기능) =====
+   기존 조드 장면 세 가지(zud 원본 '조드(혹한과 눈재해)'·c_zud '조드'·평시 변주 '조드의 겨울')에서 주인공이 '이웃과 나눈다' 또는 '제 몫을 지킨다'를 고르면
+   그 선택을 P.flags.v86.r={y,k:'share'|'keep',nid,nn} 한 건에 기록하고, 3~10년 뒤 초원 인생에게 이웃과의 재회 장면 하나를 연다.
+   - 기록 방식: decide() 를 감싸 선택이 실행된 뒤에 장면 제목·선택지 문구만 보고 기록한다. 기존 조드 이벤트의 문구·선택지·효과·확률·코드는 그대로다.
+     '나눈다'류(나누며/나눈다)는 share, '우리 가축만 지킨다'·'가진 것을 아끼며 조용히 견딘다'는 keep. 이동·사냥·친정에 도움을 청하는 선택은 기록하지 않는다.
+     16세 미만(어린이용 변형)은 기록하지 않는다.
+   - 기록 한 건 규칙: 유효한 기록(후속 미완료, 10년 이내)이 있으면 새 조드 선택은 기록을 덮어쓰지 않는다. 후속이 끝났거나 만료된 뒤에 새 기록을 받는다.
+   - 후속 조건: 초원 문화권·자유 신분·생존·18~65세·평시·출정 중 아님, 기록 3~10년 뒤, 마지막 후속 3년 뒤. 해마다 독립 해시 판정(V86_P, 난수 0회).
+     같은 해 v50·v81·v82·v83·v84·v85 후속이 정해졌거나 대기열이 2개 이상이면 쉰다(가장 낮은 순위).
+   - 기록 한 건당 후속 1회. 어떤 선택을 해도 기록은 끝난다. 과거 선택을 선악으로 단정하지 않는다.
+   - 이웃: 기록할 때 가장 가까운 친구 항목(있으면)의 id·이름을 적어 두고, 후속 때 그 사람이 살아 있고 닿을 수 있으면 그 사람, 아니면 지금의 가장 가까운 친구, 없으면 '이웃 천막의 어른'.
+   기록이 없는 옛 세이브는 후속이 없다. 새 능력치·새 인물은 만들지 않는다. */
+const V86_P=.10,V86_LO=3,V86_HI=10,V86_GAP=3;
+const V86_TITLES={'조드(혹한과 눈재해)':1,'조드':1,'조드의 겨울':1};
+const V86_KEEP={'우리 가축만 지킨다':1,'가진 것을 아끼며 조용히 견딘다':1};
+const v86gone='그 사이 사정이 달라져 이야기는 흐지부지되고 말았다.';
+const v86F=P=>(P.flags&&P.flags.v86)||null;
+function v86kind(title,label){
+  if(!V86_TITLES[title])return null;
+  const t=String(label||'').replace(/^★ /,'');
+  if(V86_KEEP[t])return 'keep';
+  if(/나눈다|나누며/.test(t))return 'share';
+  return null;
+}
+const v86pend=(P,r)=>!!r&&!r.done&&P.year-r.y<=V86_HI;
+function v86nbOf(P,id){
+  const ok=t=>t.kind==='friend'&&!t.cut&&!t.wed&&t.alive!==false&&tiePerson(t,P).alive!==false&&tieReach(P,t);
+  if(id!=null){const t=tieList(P).find(x=>x.id===id&&ok(x));if(t)return t;}
+  return v83nb(P);
+}
+function v86record(P,k){
+  if(!P||!P.flags||P.dead||P.age<16||V7CG(P)!=='steppe'||P.status!=='free')return;
+  const q=P.flags.v86=P.flags.v86||{r:null,ev:0,last:''};
+  if(q.r&&v86pend(P,q.r))return;
+  let nb=null;try{nb=v83nb(P);}catch(e){}
+  q.r={y:P.year,k,nid:nb&&nb.id!=null?nb.id:null,nn:nb&&nb.name?nb.name:''};
+}
+/* 지금 후속을 열 수 있는 기록(없으면 null) */
+function v86ok(P){
+  if(!P||P.dead||!P.flags||P.status!=='free'||P.captive||P.away)return null;
+  const q=v86F(P);if(!q||!q.r||!v86pend(P,q.r))return null;
+  if(P.age<18||P.age>65||V7CG(P)!=='steppe'||!v50peace(P))return null;
+  const g=P.year-q.r.y;if(g<V86_LO||g>V86_HI)return null;
+  if(q.ev&&P.year-q.ev<V86_GAP)return null;
+  return q.r;
+}
+function v86h(P,r){
+  const s=(P.name||'')+'|'+(P.born||P.year-P.age)+'|'+r.y+'|'+r.k+'|'+P.year+'|v86';
+  let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+  h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return(h>>>0)/4294967296;
+}
+function v86end(r,res){
+  const q=P.flags.v86;if(!q||!q.r||q.r.y!==r.y)return;
+  q.r.done=1;q.ev=P.year;q.last=res;
+}
+const v86live=r=>()=>{const x=v86ok(P);return !!x&&x.y===r.y;};
+function v86mk(P,r){
+  const live=v86live(r),end=x=>v86end(r,x),g=P.year-r.y;
+  const nb=v86nbOf(P,r.nid),nm=nb&&nb.name?nb.name:'이웃 천막의 어른',bn=typeof v82bonus==='function'?v82bonus(nb):0;
+  const bond=d=>{if(nb)tieBond(nb,d);};
+  if(r.k==='share'){
+    const head=`${g}년 전 조드가 덮친 겨울, {me}은(는) 가축과 먹거리를 이웃과 나누었다. 그해 {me}의 곳간도 넉넉하지 않았다. 올해 ${nm}의 천막이 {me}의 천막 곁으로 가축을 몰아 왔다. 그 겨울을 잊지 않았다며 어미 양 몇 마리와 말린 고기를 내려놓는다. "받아 주시오. 빚이라고만 여기는 것은 아니오."`;
+    return v7sc('조드 뒤의 이웃',head,[
+      {t:'고마운 마음으로 받는다',sub:'재산 +, 이웃과의 정',fn:()=>{if(!live())return v86gone;
+        fx({wealth:ri(2,4)});bond(4);end('accept');
+        return `${nm}의 선물을 받고 천막 앞에서 함께 마유주를 나누었다. 어려운 겨울에 나눈 것이 돌아오기까지 여러 해가 걸렸지만, 두 천막의 정은 한결 두터워졌다.`;}},
+      {t:'받지 않고 올여름 풀밭을 함께 쓰자고 권한다',sub:'처세가 높으면 유리, 이웃과의 관계',fn:()=>{if(!live())return v86gone;
+        if(v7roll(v7odds(['wit'],.55,200,bn))){fx({fame:2});bond(5);end('pasture');
+          return '선물은 도로 실어 보내고 여름 풀밭을 함께 쓰기로 했다. 두 천막의 가축이 같은 풀밭에서 풀을 뜯으며 한 해를 났고, 이웃들도 그 모습을 오래 입에 올렸다.';}
+        fx({wealth:-1});bond(1);end('pasture');
+        return `함께 풀밭을 쓰자는 말이 선물을 물리치는 말로 들렸는지 ${nm}은(는) 잠시 서먹한 얼굴이 되었다. 그래도 그해 여름 ${nm}의 천막은 가까운 곳에 머물렀다.`;}},
+      {t:'그때 일은 그때 일이라며 사양한다',sub:'평판 +',fn:()=>{if(!live())return v86gone;
+        fx({fame:1});bond(1);end('decline');
+        return '"그때는 서로 그럴 수밖에 없었소." 선물을 정중히 돌려보냈다. 두 집은 예전처럼 오가며 지냈다.';}}
+    ],'이웃');
+  }
+  const head=`${g}년 전 조드가 덮친 겨울, {me}은(는) 제 가축과 먹거리를 지키는 데 힘을 쏟았다. 그 겨울에는 누구도 넉넉하지 않았고, 그 선택을 두고 사람들 말이 갈렸다. 올해 ${nm}의 천막이 가축을 몰아 {me}의 천막 가까이 왔다. 그해 가축을 많이 잃은 집이다. ${nm}은(는) 말없이 서서 {me}의 낯빛을 살핀다.`;
+  return v7sc('조드 뒤의 이웃',head,[
+    {t:'이번에는 먼저 가축과 풀밭을 나누자고 한다',sub:'재산 −, 이웃과의 정',fn:()=>{if(!live())return v86gone;
+      fx({wealth:-ri(2,4),fame:1});bond(4);end('offer');
+      return `그해 겨울 하지 못한 말을 이번에는 먼저 꺼냈다. ${nm}은(는) 말수가 적었지만 천막을 {me}의 풀밭 곁에 쳤다.`;}},
+    {t:'그해 사정을 솔직히 말하고 이해를 구한다',sub:'처세가 높으면 유리, 이웃과의 관계',fn:()=>{if(!live())return v86gone;
+      if(v7roll(v7odds(['wit'],.5,200,bn))){fx({fame:1});bond(3);end('explain');
+        return `"그때는 우리 집 가축을 지키기도 벅찼소." 사정을 숨김없이 말하자 ${nm}도 그 겨울 이야기를 꺼내며 고개를 끄덕였다.`;}
+      bond(-2);end('explain');
+      return `사정을 설명했지만 ${nm}의 얼굴은 굳은 채였다. 그 겨울의 서운함은 몇 마디 말로 풀리지 않았다.`;}},
+    {t:'서로 제 몫을 지키며 거리를 둔다',sub:'이웃과의 관계',fn:()=>{if(!live())return v86gone;
+      bond(-2);end('distance');
+      return '더 말을 섞지 않고 풀밭의 경계만 분명히 했다. 각자 제 가축을 돌보며 한 해를 났고, 그 겨울 이후 두 집 사이의 거리는 그대로였다.';}}
+  ],'이웃');
+}
+
+/* ---- 선택 기록: decide 를 감싸 선택이 실행된 뒤 제목·문구로만 판단한다(기존 이벤트 코드는 그대로) ---- */
+(function(){
+  const d=decide;
+  decide=function(i){
+    let k=null;
+    try{const S=G.scene;if(S&&S.kind==='event'&&V86_TITLES[S.title]&&S.opts&&S.opts[i])k=v86kind(S.title,S.opts[i].t);}catch(e){}
+    const r=d.apply(this,arguments);
+    try{if(k&&r)v86record(P,k);}catch(e){}
+    return r;
+  };
+})();
+
+/* ---- 연간 판정 ---- */
+let V86def=null;
+function v86roll(P){
+  const r=v86ok(P);if(!r)return;
+  const f=P.flags;
+  if((f.v81&&f.v81.y===P.year)||(f.v50&&f.v50.y===P.year)||V82def||V83def||V84def||V85def||G.q.length>=2)return;
+  if(v86h(P,r)<V86_P)V86def=r.y;
+}
+function v86fire(P,y){
+  const pl=G.run&&G.run.plan;
+  if(!pl||!P||P.dead)return;
+  const r=v86ok(P);if(!r||r.y!==y)return;
+  const s=v86mk(P,r);if(!s)return;
+  s.live=v86live(r);s.v86=r.k;
+  pl.items.push({t:.1+Math.random()*.8,type:'scene',scene:s});
+  pl.items.sort((x,y2)=>x.t-y2.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v86roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V86def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V86def;V86def=null;if(d!==null)v86fire(P,d);}catch(e){}
+    return r;
+  };
+})();
+/* ===== v87: 판에서 만난 그 사람 (11단계 최소 기능) =====
+   초원 남성 주인공이 기존 사건에서 씨름·활쏘기에 '직접 참가'하면 그 경험을 P.flags.v87.r={y,k,w,src} 한 건에 기록하고,
+   3~10년 뒤 '그때 같은 판에서 겨루었던 사람'과 마주치는 후일담 장면 하나를 연다. 적대·재대결이 아니다(v81 과 다름).
+   - 기록 대상(기존 사건은 그대로): 제목 '나담 축제'의 '씨름에 나간다'(kind wrest, src fest)·'활쏘기에 나간다'(arch, fest),
+     제목 '이웃과의 씨름판'의 '직접 나가 겨룬다'(wrest, src neighbor). 구경만·경마·내기 응원·그 밖의 제목은 기록하지 않는다.
+     16세 미만, 여성, 초원 문화권이 아닌 경우, 자유 신분이 아닌 경우는 기록하지 않는다.
+   - 승패: 선택이 실행되는 동안 기존 코드가 fx()에 넘긴 명성 효과를 그대로 본다(씨름·활쏘기 이김 +8, 씨름판 이김 +4, 졌을 때 +1 이하). 추측하지 않는다.
+   - 기록 한 건 규칙(v86 과 같음): 유효한 기록(후속 미완료, 10년 이내)이 있으면 새 참가는 덮어쓰지 않는다.
+   - 후속 조건: 초원 문화권·남성·자유 신분·생존·18~65세·평시·출정 중 아님, 기록 3~10년 뒤, 마지막 후속 3년 뒤. 해마다 독립 해시 판정(V87_P, 난수 0회).
+     같은 해 v50·v81~v86 후속이 정해졌거나 대기열이 2개 이상이면 쉰다(가장 낮은 순위). 기록 한 건당 후속 1회.
+   - 상대: 기록된 NPC 가 아니다. 이 장면에서만 새로 나오는 인물이며, 이름은 해시로 고르고(난수·이름 사용 기록 변경 없음) 친구·경쟁자 항목으로 저장하지 않는다.
+     선택이 무엇이든 친구·라이벌 관계를 만들거나 기존 관계를 바꾸지 않는다.
+   v86 과 기록·소재를 공유하지 않는다(P.flags.v87). 기록이 없는 옛 세이브는 후속이 없다. 새 능력치는 만들지 않는다. */
+const V87_P=.10,V87_LO=3,V87_HI=10,V87_GAP=3;
+const V87_SRC={
+  '나담 축제':{'씨름에 나간다':['wrest','fest'],'활쏘기에 나간다':['arch','fest']},
+  '이웃과의 씨름판':{'직접 나가 겨룬다':['wrest','neighbor']}};
+const V87_WIN={wrest:{fest:8,neighbor:4},arch:{fest:8}};   /* 기존 코드의 이김 명성 효과 */
+const v87gone='그 사이 사정이 달라져 이야기는 흐지부지되고 말았다.';
+const v87F=P=>(P.flags&&P.flags.v87)||null;
+function v87kind(title,label){
+  const m=V87_SRC[title];if(!m)return null;
+  return m[String(label||'').replace(/^★ /,'')]||null;
+}
+const v87pend=(P,r)=>!!r&&!r.done&&P.year-r.y<=V87_HI;
+function v87record(P,k,src,fame){
+  if(!P||!P.flags||P.dead||P.age<16||P.female||V7CG(P)!=='steppe'||P.status!=='free')return;
+  const q=P.flags.v87=P.flags.v87||{r:null,ev:0,last:''};
+  if(q.r&&v87pend(P,q.r))return;
+  const lim=(V87_WIN[k]||{})[src];if(!lim||fame===null||fame===undefined)return;   /* 결과를 확인하지 못하면 기록하지 않는다 */
+  q.r={y:P.year,k,src,w:fame>=lim?1:0};
+}
+function v87ok(P){
+  if(!P||P.dead||P.female||!P.flags||P.status!=='free'||P.captive||P.away)return null;
+  const q=v87F(P);if(!q||!q.r||!v87pend(P,q.r))return null;
+  if(P.age<18||P.age>65||V7CG(P)!=='steppe'||!v50peace(P))return null;
+  const g=P.year-q.r.y;if(g<V87_LO||g>V87_HI)return null;
+  if(q.ev&&P.year-q.ev<V87_GAP)return null;
+  return q.r;
+}
+function v87hs(P,r,salt){
+  const s=(P.name||'')+'|'+(P.born||P.year-P.age)+'|'+r.y+'|'+r.k+'|'+P.year+'|'+salt;
+  let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+  h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return h>>>0;
+}
+const v87h=(P,r)=>v87hs(P,r,'v87')/4294967296;
+/* 이 장면에서만 쓰는 상대 이름: 난수·NAME_USE 를 건드리지 않고 해시로 고른다 */
+function v87name(P,r){
+  const used=new Set([P.name].concat(tieList(P).map(t=>t.name)));
+  const pool=NM.mo.m.filter(n=>!NAME_BLOCK.has(n)&&!NAME_KIN[n]&&!used.has(n));
+  return pool.length?pool[v87hs(P,r,'nm')%pool.length]:'낯익은 사내';
+}
+function v87end(r,res){
+  const q=P.flags.v87;if(!q||!q.r||q.r.y!==r.y)return;
+  q.r.done=1;q.ev=P.year;q.last=res;
+}
+const v87live=r=>()=>{const x=v87ok(P);return !!x&&x.y===r.y;};
+function v87mk(P,r){
+  const live=v87live(r),end=x=>v87end(r,x),g=P.year-r.y,nm=v87name(P,r);
+  const place=r.src==='fest'?'여름 큰 잔치의':'이웃 천막들이 모인';
+  let past;
+  if(r.k==='wrest')past=r.w?(r.src==='fest'?`${g}년 전 ${place} 씨름판에서 {me}은(는) 상대를 모래에 내던져 이름을 얻었다.`:`${g}년 전 ${place} 씨름판에서 {me}은(는) 상대를 쓰러뜨려 큰 박수를 받았다.`):`${g}년 전 ${place} 씨름판에서 {me}은(는) 아쉽게 모래 위에 쓰러졌다.`;
+  else past=r.w?`${g}년 전 큰 모임에서 {me}은(는) 활 솜씨를 보여 과녁 한가운데를 맞혔다.`:`${g}년 전 큰 모임에서 {me}은(는) 활 솜씨를 보였지만 이름을 올리지 못했다.`;
+  const meet=r.k==='wrest'
+    ?`올해 천막을 옮기던 길에 ${nm}이(가) 말을 세웠다. 그날 같은 판에서 힘을 겨룬 사내다. ${nm}은(는) {me}의 어깨와 팔을 훑어보더니 그날의 판을 입에 올렸다.`
+    :`올해 천막을 옮기던 길에 ${nm}이(가) 말을 세웠다. 그날 같은 자리에서 활을 보인 사내다. ${nm}은(는) {me}의 활집을 보더니 그날의 활쏘기를 입에 올렸다.`;
+  const tail=r.k==='wrest'?'씨름':'활';
+  return v7sc('판에서 만난 그 사람',past+' '+meet,[
+    {t:'그날의 겨룸을 즐겁게 회상한다',sub:'명성 +',fn:()=>{if(!live())return v87gone;
+      fx({fame:1});end('recall');
+      return r.k==='wrest'
+        ?`둘은 말에서 내려 그날 누가 어떻게 넘어졌는지를 흉내 내며 한참 웃었다. 이긴 이야기도 진 이야기도 이제는 안줏감이 되었다.`
+        :`둘은 말에서 내려 그날 화살이 어디에 꽂혔는지를 손짓으로 따져 가며 한참 웃었다. 지나고 보니 모두 즐거운 기억이었다.`;}},
+    {t:'상대의 솜씨를 인정하고 이야기를 나눈다',sub:'처세 +',fn:()=>{if(!live())return v87gone;
+      fx({wit:1});end('respect');
+      return r.k==='wrest'
+        ?`${nm}의 허리 쓰는 법과 발 거는 때를 묻고, 제 버릇도 털어놓았다. 해가 기울도록 ${tail} 이야기가 이어졌고, 헤어질 때 서로 고개를 끄덕였다.`
+        :`${nm}의 활 쥐는 법과 숨 고르는 때를 묻고, 제 버릇도 털어놓았다. 해가 기울도록 ${tail} 이야기가 이어졌고, 헤어질 때 서로 고개를 끄덕였다.`;}},
+    {t:'예전 일은 가볍게 넘기고 각자의 길을 간다',fn:()=>{if(!live())return v87gone;
+      end('pass');
+      return `"그런 날도 있었지." 짧게 인사를 나누고 서로 가축을 몰아 제 길로 갔다. 그날의 일은 그날로 남았다.`;}}
+  ],'일상');
+}
+
+/* ---- 선택 기록: decide 를 감싸 선택이 실행되는 동안 fx() 에 넘겨진 명성 효과를 본다(기존 이벤트 코드는 그대로) ---- */
+(function(){
+  const d=decide;
+  decide=function(i){
+    let key=null;
+    try{const S=G.scene;if(S&&S.kind==='event'&&V87_SRC[S.title]&&S.opts&&S.opts[i]&&!P.female)key=v87kind(S.title,S.opts[i].t);}catch(e){}
+    if(!key)return d.apply(this,arguments);
+    const f0=fx;let fame=null;
+    fx=function(o){try{if(o&&typeof o.fame==='number'&&(fame===null||o.fame>fame))fame=o.fame;}catch(e){}return f0.apply(this,arguments);};
+    let r;
+    try{r=d.apply(this,arguments);}finally{fx=f0;}
+    try{if(r)v87record(P,key[0],key[1],fame);}catch(e){}
+    return r;
+  };
+})();
+
+/* ---- 연간 판정 ---- */
+let V87def=null;
+function v87roll(P){
+  const r=v87ok(P);if(!r)return;
+  const f=P.flags;
+  if((f.v81&&f.v81.y===P.year)||(f.v50&&f.v50.y===P.year)||V82def||V83def||V84def||V85def||V86def!==null||G.q.length>=2)return;
+  if(v87h(P,r)<V87_P)V87def=r.y;
+}
+function v87fire(P,y){
+  const pl=G.run&&G.run.plan;
+  if(!pl||!P||P.dead)return;
+  const r=v87ok(P);if(!r||r.y!==y)return;
+  const s=v87mk(P,r);if(!s)return;
+  s.live=v87live(r);s.v87=r.k+(r.w?'W':'L');
+  pl.items.push({t:.1+Math.random()*.8,type:'scene',scene:s});
+  pl.items.sort((x,y2)=>x.t-y2.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v87roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V87def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V87def;V87def=null;if(d!==null)v87fire(P,d);}catch(e){}
+    return r;
   };
 })();
 </script>
