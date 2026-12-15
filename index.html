@@ -5862,7 +5862,7 @@ v9ask('b_kurultai',1.0,P=>isMg(P)&&!P.female&&P.rank>=3&&P.age>=16&&v7nf(P),P=>{
    결과 문장만 기존 문장과 마누스 문장이 번갈아 나온다(마누스의 '받아들인다/남는다' 선택과 직업 배정은 로직 충돌로 보류). --- */
 manumit=function(force,chosen){ /* force: 주인과의 정식 혼인(v12_master_wed)처럼 해방이 이미 정해진 경우 확률 판정을 건너뜀. chosen: 선택형 해방 이벤트(c_manumission)에서 받아들인 경우 — 결과 문장은 장면이 주므로 지문은 남기지 않는다 */
   if(!force&&(P.flags.manumit_defer||0)>=P.year)return; /* 선택형 해방에서 "주인집에 남는다"를 고른 해를 1년 차로 4년간 자동 해방 유예(그해 판정은 이미 끝났으므로 이후 3번 건너뜀)(P.flags 에 저장되어 불러오기 후에도 유지) */
-  if(!force&&!chance(.07+P.fame/900+(P.sk.craft+P.sk.know)/1500))return;
+  if(!force&&!chance(.03+P.fame/900+(P.sk.craft+P.sk.know)/1500))return;
   P.status='free';P.rank=1;P.wealth=Math.max(P.wealth,3);fx({fame:3});
   if(!force||chosen)P.flags.freeWhy={y:P.year,w:'grace'}; /* 주인과의 정식 혼인(force)은 해방 사유로 기록하지 않는다 */
   if(!chosen)recapLine(chance(.5)?'주인이 불러 앉히더니 "오늘부터 너는 자유다"라고 했다. 해방되었다! 한동안 믿기지 않아 멍하니 서 있었다.'
@@ -10348,6 +10348,19 @@ title();
    - 확인 여부: localStorage 'tengri_updlog_seen'(기존 저장 키와 별도)에 마지막으로 확인한 기록의 id를 저장한다.
      id 가 그보다 큰 기록이 있으면 NEW 를 보여 준다. 저장소를 못 쓰는 환경에서는 새로고침 전까지만 유지된다. */
 const UPDATE_LOG=[
+  {id:'2026/12/16',date:'2026/12/16',title:'12/16 업데이트',sections:[
+    {h:'새로운 콘텐츠',items:[
+      '인물의 직업 이력 기록',
+      '인생 결말에 삶을 돌아보는 회고 문장 추가',
+      '자라난 입양아가 출신을 묻는 사건 추가'
+    ]}
+  ]},
+  {id:'2026/12/15',date:'2026/12/15',title:'12/15 업데이트',sections:[
+    {h:'새로운 콘텐츠 및 개선',items:[
+      '인물의 직업 이력을 기록하는 기능 추가',
+      '가족 매각 및 해방 사건 카드 개선'
+    ]}
+  ]},
   {id:'2026/12/14',date:'2026/12/14',title:'12/14 업데이트',sections:[
     {h:'새로운 콘텐츠',items:[
       '초원의 맹약과 그 후일담',
@@ -18139,8 +18152,7 @@ function v97FreeText(P,text){
     else if(w.w==='ransom')parts.push('몸값을 치르고 풀려났다.');
     else if(w.w==='escape')parts.push('그 집에서 도망쳐 나왔다.');
   }
-  const jn=P.status==='free'?v97Jobname(P):'';
-  if(jn)parts.push('이후의 생업은 '+jn+'.');
+  /* v105: '이후의 생업은 …' 문장은 이 카드에서 뺐다. 해방 이후 생업은 별도 카드 「새로운 삶」(126)이 확인된 경우에만 보여 준다 */
   return parts.length?parts.join(' '):null; /* 쓸 정보가 하나도 없으면 기존 문장을 그대로 둔다 */
 }
 function v97SaleText(P,pick){
@@ -18201,6 +18213,747 @@ function v97SaleText(P,pick){
         text:'주인 '+s.m+'이(가) '+s.lab+' '+s.name+'을(를) 다른 집에 팔았다. 그가 어디로 갔는지는 알려지지 않았다.',kin:'down',chips:[]};
     }
     return base.apply(this,arguments);
+  };
+}
+/* ===== v98: 결말 회고 — 기존 결말(lifeSummary) 아래에 실제 기록에 근거한 회고 문장 0~3개를 덧붙인다 =====
+   - 기존 lifeSummary() 의 문장·순서·결과는 그대로 두고, 그 뒤에 빈 줄 하나와 회고 문장만 더한다. 기록이 없으면 아무것도 더하지 않는다.
+   - 읽기만 한다: P.flags.adoptedBy(v41)·P.adopt(고아 양육자)·P.flags.officeHist/office(v35·v39)·P.flags.side*·baljuna(역사 갈림길)
+                 · P.ties(경쟁자 rv·친구·안다) · P.flags.v82·v84~v87·v89(후속 기록) · P.flags.v85(스승의 길).
+   - 새 저장 필드·새 난수·새 이벤트가 없다. TIE_KINDS·JOBS 같은 const 는 읽기만 한다. 직업 변경 이력은 저장돼 있지 않으므로 지어내지 않는다
+     (v84 '장사로 전환'·v85 '스승의 길'처럼 실제로 기록된 전환만 문장이 된다).
+   - 우선순위(앞에서부터 최대 3줄): ① 입양·양육 ② 관직 ③ 역사의 갈림길 ④ 인연(경쟁자 > 오랜 친구·안다) ⑤ 생활의 후속(v84>v89>v86>v87>v82 중 하나)
+     ⑥ 성공한 선택(2단계): 정해진 혼인 거부(v62_defied) > 고려 환도(hwando) > 위구르 귀순(ugSubmit). 3줄이 차면 뒤의 것부터 표시하지 않는다(기존 줄을 밀어내지 않는다).
+     ⑦ 자라난 입양아의 물음(v99 후일담): P.flags.v99.k 의 완료 기록(done·res)만 읽는다. 맨 뒤라서 3줄이 차 있으면 표시하지 않는다.
+   - 친구·안다는 생존이 확인될 때만 '사이가 이어졌다'고 쓰고, 죽은 경우는 사망 연도까지의 사이로 쓴다. 생존·사망을 확인할 수 없으면 쓰지 않는다.
+   - 평가하지 않는다: 능력치가 높다고 위대한 삶이라 하지 않고, 입양·이별·상실을 불행으로 규정하지 않는다. 결과가 저장되지 않은 선택은 결과를 쓰지 않는다. */
+const V98_MAX=3;
+const v98nm=o=>(o&&typeof o.name==='string'&&o.name.trim())?o.name.trim():'';
+const v98num=x=>typeof x==='number'&&isFinite(x);
+const v98jf=s=>{try{return typeof jf==='function'?jf(s):s;}catch(e){return s;}};
+const v98jobname=k=>{try{return (typeof JOBS==='object'&&JOBS[k]&&JOBS[k].name)||'';}catch(e){return '';}};
+
+/* ① 입양·양육 (플레이어 본인) */
+function v98Adopt(P){
+  const f=P.flags||{},a=f.adoptedBy,g=P.adopt;
+  const gn=(g&&g.by&&v98nm(g.by))||'';
+  const gk=g&&g.by&&g.by.rel==='kin'?'친척':'같은 무리의 어른';
+  const gAge=(g&&v98num(g.year)&&v98num(P.born))?g.year-P.born:null;
+  const aOk=!!(a&&a.by&&v98nm(a.by)&&typeof a.house==='string'&&a.house&&v98num(a.ageAt));
+  if(aOk){
+    const age=a.ageAt===0?'갓난아이 때':a.ageAt+'살 때';
+    if(a.why==='care'){
+      return `${a.by.name}의 보살핌 속에 자라다 ${age} 그 집안의 양자로 입적되었고, 친부모의 이름과 본래 출신은 그대로 남았다.`;
+    }
+    if(gn){
+      return `부모를 모두 잃고 ${gk} ${gn}의 보살핌 속에 자랐고, ${age} ${a.house}의 양자로 입적되었다.`;
+    }
+    const role=a.by.female?'양모':'양부';
+    return `${age} ${a.house}의 양자로 입적되어 ${role} ${a.by.name}이(가) 후견인이 되었고, 친부모의 이름과 본래 출신은 그대로 남았다.`;
+  }
+  if(gn)return `${gAge!==null&&gAge>=1?gAge+'살 무렵 ':''}부모를 모두 잃고 ${gk} ${gn}의 보살핌 속에 자랐다.`;
+  return '';
+}
+
+/* ② 관직 (이력 + 지금 맡은 자리) */
+const V98_ENDW={resigned:'스스로 내려놓았다',dismissed:'해임되었다',lost:'잃었다'};
+function v98Office(P){
+  const f=P.flags||{};
+  const NM=(typeof V35_OFFNAME==='object'&&V35_OFFNAME)||{};
+  const H=(Array.isArray(f.officeHist)?f.officeHist:[]).filter(e=>e&&v98num(e.y)&&NM[e.kind]);
+  const cur=f.office;
+  const L=H.slice();
+  if(cur&&v98num(cur.y)&&NM[cur.kind])L.push(cur);
+  if(!L.length)return '';
+  const e0=L[0],el=L[L.length-1];
+  const endOf=e=>(e&&e.end&&v98num(e.end.y)&&V98_ENDW[e.end.how])?{y:e.end.y,w:V98_ENDW[e.end.how]}:null;
+  let s;
+  if(L.length===1){
+    const en=endOf(e0);
+    s=`${e0.y}년 ${NM[e0.kind]}의 자리를 맡았${en?`다가 ${en.y}년 ${en.w}.`:'다.'}`;
+  }else{
+    const en=endOf(el);
+    s=`${e0.y}년 ${NM[e0.kind]}의 자리를 처음 맡은 뒤 관직에 모두 ${L.length}번 올랐${en?`고, 마지막 자리는 ${en.y}년 ${en.w}.`:'다.'}`;
+  }
+  const t=f.v85;
+  if(t&&t.last==='teach'&&Array.isArray(t.done)&&t.done.length)s+=' 관직에서 물러난 뒤에는 스승의 길로 들어섰다.';
+  return s;
+}
+
+/* ③ 역사의 갈림길: 실제로 저장된 선택만. [flag, 해, {값:[연결형, 마침형]}] */
+const V98_HIST=[
+  ['side1189',1189,{temujin:['새 칸 테무진에게 충성을 맹세하고','새 칸 테무진에게 충성을 맹세했다'],jamukha:['자모카와 옛 귀족 쪽에 남고','자모카와 옛 귀족 쪽에 남았다']}],
+  ['side',1201,{temujin:['테무진을 따르고','테무진을 따랐다'],jamukha:['자모카를 따르고','자모카를 따랐다']}],
+  ['baljuna',1203,{1:['발주나의 맹세에 함께하고','발주나의 맹세에 함께했다']}],
+  ['side1229',1229,{ogedei:['오고타이를 지지하고','오고타이를 지지했다'],tolui:['툴루이를 지지하고','툴루이를 지지했다']}],
+  ['side1246',1246,{guyuk:['귀위크와 투레게네를 지지하고','귀위크와 투레게네를 지지했다'],batu:['바투와 소르칵타니 편에 서고','바투와 소르칵타니 편에 섰다']}],
+  ['side1249',1249,{regent:['섭정 오굴 카이미시의 궁정에 충성을 맹세하고','섭정 오굴 카이미시의 궁정에 충성을 맹세했다'],batu:['바투가 부르는 쿠릴타이로 향하고','바투가 부르는 쿠릴타이로 향했다'],neutral:['어느 쪽에도 서지 않고 영지에 머물고','어느 쪽에도 서지 않고 영지에 머물렀다']}],
+  ['side1251',1251,{mongke:['몽케를 지지하고','몽케를 지지했다'],plot:['오고타이계의 음모에 가담하고','오고타이계의 음모에 가담했다'],neutral:['낙향하여 숨죽이고','낙향하여 숨죽였다']}],
+  ['side1260',1260,{kublai:['쿠빌라이를 지지하고','쿠빌라이를 지지했다'],ariq:['아리크부케를 지지하고','아리크부케를 지지했다']}],
+  ['side1262',1262,{hulagu:['훌라구의 일 칸국 편에 서고','훌라구의 일 칸국 편에 섰다'],berke:['베르케의 킵차크 칸국 편에 서고','베르케의 킵차크 칸국 편에 섰다']}],
+  ['side1269',1269,{kaidu:['카이두와 칸들의 약속에 이름을 올리고','카이두와 칸들의 약속에 이름을 올렸다'],kublai:['쿠빌라이에게 소식을 알리고','쿠빌라이에게 소식을 알렸다']}],
+  ['side1287',1287,{kublai:['쿠빌라이의 군대에 병사와 말을 보태고','쿠빌라이의 군대에 병사와 말을 보탰다'],nayan:['나얀의 편에 서겠다고 은밀히 약속하고','나얀의 편에 서겠다고 은밀히 약속했다']}]
+];
+const V98_BOLD={'side1251:plot':1,'side1287:nayan':1,'side1260:ariq':1,'side1269:kaidu':1}; /* 개수가 많을 때 먼저 남기는, 위험을 감수한 선택 */
+function v98Hist(P){
+  const f=P.flags||{};
+  const items=[];
+  V98_HIST.forEach(h=>{
+    const v=f[h[0]];if(v===undefined||v===null||v===false)return;
+    const t=h[2][v];if(!t)return; /* 알 수 없는 값은 쓰지 않는다 */
+    items.push({y:h[1],conn:t[0],fin:t[1],bold:!!V98_BOLD[h[0]+':'+v]});
+  });
+  if(!items.length)return '';
+  let use=items;
+  if(items.length>3){
+    const bold=items.filter(x=>x.bold),rest=items.filter(x=>!x.bold);
+    use=bold.concat(rest).slice(0,3).sort((a,b)=>a.y-b.y);
+  }
+  let s=use.map((x,i)=>`${x.y}년 ${i<use.length-1?x.conn:x.fin}`).join(', ')+'.';
+  if(items.length>use.length)s+=` 이 밖에도 갈림길에서 ${items.length-use.length}번 더 편을 골랐다.`;
+  return s;
+}
+
+/* ④ 인연: 경쟁자 후속(rv.n≥1)이 있으면 그것, 없으면 두터운 오랜 친구·안다 */
+function v98Tie(P){
+  const L=Array.isArray(P.ties)?P.ties:[];
+  const endY=v98num(P.deathYear)?P.deathYear:P.year;
+  let rb=null;
+  L.forEach(t=>{if(t&&t.kind==='rival'&&t.rv&&v98num(t.rv.n)&&t.rv.n>=1&&v98num(t.rv.y)&&v98nm(t)&&(!rb||t.rv.n>rb.rv.n))rb=t;});
+  if(rb){
+    const r=rb.rv,w=r.tally&&v98num(r.tally.w)?r.tally.w:0,l=r.tally&&v98num(r.tally.l)?r.tally.l:0;
+    const parts=[`경쟁자 ${rb.name}과(와)는 ${r.y}년의 일 이후 ${r.n===1?'한 차례':r.n+'차례'} 더 마주쳤`];
+    if(w+l>0)parts.push(`겨룬 일에서는 ${w}번 이기고 ${l}번 졌`);
+    if(r.closed==='peace')parts.push('끝내 앙금을 풀었');
+    return parts.map((x,i)=>x+(i<parts.length-1?'고':'다')).join(', ')+'.';
+  }
+  let fb=null;
+  L.forEach(t=>{
+    if(!t||t.cut||t.wed||(t.kind!=='friend'&&t.kind!=='anda'))return;
+    const p=(typeof tiePerson==='function')?tiePerson(t,P):t;
+    if(!v98nm(p)||!v98num(t.bond)||t.bond<70||!v98num(t.since))return;
+    /* 생존 확인: 죽었다고 기록돼 있으면 사망 연도까지, 살아 있다고 분명히 기록돼 있으면 삶의 끝까지. 어느 쪽도 확인되지 않으면 쓰지 않는다 */
+    const gone=t.alive===false||(p&&p.alive===false)||!!t.dead;
+    let end;
+    if(gone){if(!v98num(t.dead)||t.dead<=0)return;end=t.dead;}
+    else{if(!(t.alive===true||(p&&p.alive===true)))return;end=endY;}
+    if(end-t.since<10)return;
+    if(!fb||t.bond>fb.t.bond)fb={t,p,gone,end};
+  });
+  if(fb){
+    const role=fb.t.kind==='anda'?'안다':'오랜 벗';
+    if(fb.gone)return `${role} ${fb.p.name}과(와)는 ${fb.t.since}년에 인연을 맺었고, ${fb.end}년 세상을 떠날 때까지 가까운 사이였다.`;
+    return `${role} ${fb.p.name}과(와)는 ${fb.t.since}년에 인연을 맺은 뒤 사이가 이어졌다.`;
+  }
+  return '';
+}
+
+/* ⑤ 생활의 후속 (v84>v89>v86>v87>v82 중 처음 해당하는 하나) */
+function v98Life(P){
+  const f=P.flags||{};
+  const v84=f.v84;
+  if(v84&&v84.last==='switch'&&Array.isArray(v84.done)&&v84.done.length&&typeof V84R==='object'){
+    const r=V84R[v84.done[v84.done.length-1]];
+    const a=r&&v98jobname(r.from),b=r&&v98jobname(r.to);
+    if(a&&b&&v98num(v84.ev)&&v84.ev>0)return `${v84.ev}년 ${a}의 솜씨를 들고 ${b}의 길로 나섰다.`;
+  }
+  const v89=f.v89;
+  if(f.literate&&v89&&v89.a&&v89.a.done&&(v89.a.k==='nb'||v89.a.k==='mc'))
+    return `일찍 익힌 위구르 문자 덕에 ${v89.a.k==='nb'?'이웃의 편지를 읽어 주는':'상인의 거래 약속을 적어 주는'} 일이 생겼다.`;
+  const v86=f.v86;
+  if(v86&&v86.r&&v86.r.done&&v98num(v86.r.y)&&(v86.r.k==='share'||v86.r.k==='keep'))
+    return `${v86.r.y}년 조드가 닥친 겨울에 ${v86.r.k==='share'?'이웃과 가진 것을 나누었고':'제 몫을 지켰고'}, 그 일은 몇 해 뒤 이웃과의 재회로 이어졌다.`;
+  const v87=f.v87;
+  if(v87&&v87.r&&v87.r.done&&v98num(v87.r.y)&&(v87.r.k==='wrest'||v87.r.k==='arch')&&(v87.r.src==='fest'||v87.r.src==='neighbor')){
+    const r=v87.r;
+    const where=r.src==='fest'?'나담에서':'이웃과의 판에서';
+    return `${r.y}년 ${where} ${r.k==='wrest'?'씨름':'활쏘기'}에 직접 나가 겨루어 ${r.w===1?'이겼고':'이기지 못했고'}, 몇 해 뒤 그 판에서 겨룬 사람과 다시 마주쳤다.`;
+  }
+  const v82=f.v82;
+  if(v82&&v82.done&&v98num(v82.y)&&{paid:1,hide:1,deal:1}[v82.k]){
+    const how={paid:'제 몫을 그대로 냈고',hide:'몫을 숨기거나 피하려 했고',deal:'관리에게 사정을 청해 몫을 조정하려 했고'}[v82.k];
+    return `${v82.y}년 세금과 공납 앞에서 ${how}, 그 일은 몇 해 뒤 다시 거론되었다.`;
+  }
+  return '';
+}
+
+/* ⑥ 개인·역사의 선택 (v98 2단계): 실제로 성공해서 기록이 남은 선택만. 실패한 선택·보지 못한 사건은 기록이 없으므로 쓰지 않는다 */
+const v98endY=P=>v98num(P.deathYear)?P.deathYear:P.year;
+function v98Defy(P){ /* 정해진 혼인에 끝내 저항(성공한 경우만 v62_defied=연도) */
+  const y=(P.flags||{}).v62_defied;
+  if(!v98num(y)||y<=0||(v98num(P.born)&&y<P.born)||y>v98endY(P))return '';
+  return `${y}년 윗사람이 정한 혼인을 끝내 물리쳤다.`;
+}
+function v98Hwan(P){ /* 1270 환도: 그 해 고려에 속해 있던 사람만 설정된다(연도는 저장되지 않으므로 쓰지 않는다. 훗날 소속이 바뀌었어도 그때의 선택은 그대로다) */
+  const f=P.flags||{};
+  if(!f.hwando)return '';
+  if(v98num(P.born)&&P.born>1259)return ''; /* 12세 이상 조건과 맞지 않는 기록은 쓰지 않는다 */
+  if(v98endY(P)<1270)return '';
+  return '고려 조정을 따라 개경으로 돌아가는 길을 택했다.';
+}
+function v98Ug(P){ /* 1209 이디쿠트의 귀순에 힘을 보탬(성공한 경우만 ugSubmit). 행동한 해는 1209·1210 중 어느 쪽인지 저장되지 않아 사건의 해로만 쓴다 */
+  const f=P.flags||{};
+  if(!f.ugSubmit)return '';
+  if(v98num(P.born)&&P.born>1200)return '';
+  if(v98endY(P)<1209)return '';
+  return '이디쿠트의 1209년 귀순에 힘을 보탰다.';
+}
+
+/* ⑦ v99 '자라난 입양아의 물음' 결과. 저장된 키(이름|출생연도+성별|입양연도)를 직접 해석한다 — 아이의 현재 생존·혼인·독립·P.kids 포함 여부와
+   무관하게 당시의 선택이 남는다(죽은 아이는 나이가 멈춰 키를 다시 계산하면 어긋난다). 완료 기록이 여럿이면 가장 최근 해, 같은 해는 키 문자열 순서. */
+const V98_ASK={
+  truth:(y,w,n)=>`${y}년 ${w} ${n}에게 기록에 남은 친부모의 사정을 알려 주었다.`,
+  delay:(y,w,n)=>`${y}년 ${w} ${n}의 친부모에 대한 물음에 답을 미루었다.`,
+  promise:(y,w,n)=>`${y}년 ${w} ${n}과(와) 훗날 다시 이야기하기로 했다.`
+};
+function v98Ask(P){
+  const q=P.flags&&P.flags.v99,K=q&&q.k;
+  if(!K||typeof K!=='object')return '';
+  let best=null;
+  Object.keys(K).sort().forEach(key=>{
+    const r=K[key];
+    if(!r||typeof r!=='object'||!r.done||!v98num(r.y)||typeof r.res!=='string'||!Object.prototype.hasOwnProperty.call(V98_ASK,r.res))return;
+    const pt=key.split('|');
+    if(pt.length!==3||!pt[0].trim()||!/^-?\d+[fm]$/.test(pt[1]))return;
+    if(!best||r.y>best.r.y)best={r,nm:pt[0].trim(),w:pt[1].slice(-1)==='f'?'양녀':'양자'};
+  });
+  return best?V98_ASK[best.r.res](best.r.y,best.w,best.nm):'';
+}
+
+function v98Recall(P){
+  if(!P)return [];
+  const out=[];
+  [v98Adopt,v98Office,v98Hist,v98Tie,v98Life,v98Defy,v98Hwan,v98Ug,v98Ask].forEach(fn=>{
+    if(out.length>=V98_MAX)return;
+    try{const s=fn(P);if(typeof s==='string'&&s){const t=v98jf(s);if(out.indexOf(t)<0)out.push(t);}}catch(e){}
+  });
+  return out;
+}
+
+{
+  const v98ls=lifeSummary;
+  lifeSummary=function(){
+    const r=v98ls.apply(this,arguments);
+    try{
+      const add=v98Recall(P);
+      if(add.length&&r&&Array.isArray(r.paras)){r.paras.push('');add.forEach(s=>r.paras.push(s));}
+    }catch(e){}
+    return r;
+  };
+}
+/* ===== v99: 자라난 입양아의 물음 (후일담 1종) =====
+   입양한 아이(v36 후계자·v37 전쟁고아·v40 맡겨진 아이)가 12~17세가 되어 자신의 출신과 친부모에 대해 묻는 장면 하나를 연다.
+   기존 v36·v37·v40 코드·확률·쿨다운, 아이 데이터(P.kids), 입양 기록(adoptive)은 건드리지 않는다. 아이의 소속·양육·생존·나이·혼인·독립은 바꾸지 않는다.
+   - 대상: P.kids 안의 입양아(adoptive.why 가 heir·orphan·entrusted). v41(플레이어 본인의 입적)은 대상이 아니다.
+     플레이어가 자유민·생존·포로/출정 중이 아님, 아이가 생존·12~17세·미혼·곁에 있음(apart/away/pend 아님)·독립(v52) 아님,
+     입양 후 3년 이상(P.year-adoptive.y), 평시(v50peace), 같은 아이에게 아직 열린 적이 없음.
+   - 입양 당시 나이 = k.age-(P.year-adoptive.y). 3년 이상 경과 조건 때문에 15세 이상에 입양된 아이는 대상이 되지 않는다.
+   - 장면은 유형마다 저장된 사실만 쓴다.
+       v36: adoptive.from·bio.fate·bio.father/mother. 친부모의 생사는 기록이 없으므로 살아 있다고도 세상을 떠났다고도 쓰지 않는다.
+       v37: bio.fate 의 '전란 중에 목숨을 잃었다고 한다'를 전언으로만 쓴다. 살아 있는 가족이나 친족을 만들지 않는다.
+       v40: bio.living===true 일 때만 '친부모 쪽이 살아 있다는 소식', false 일 때만 '세상을 떠났다는 소식'. 그 밖의 값은 생사를 쓰지 않는다.
+            친부모 두 사람의 개별 생사는 기록이 없으므로 '친부모 쪽'이라는 말로만 쓴다.
+     기록이 부실하면(bio 가 없거나 사정·이름이 모두 없음) 장면을 열지 않는다.
+   - 선택지 3개(사실대로 / 말을 미룸 / 더 자란 뒤 다시 이야기하자고 약속)는 아이와의 정(k.bond)만 소폭 다르게 한다(+3 / -2 / +1).
+     명성·재산·능력치·입양 상태는 바꾸지 않는다. k.bond 가 없으면 만들지 않는다.
+   - 충돌: v50·v81~v89 후속이 같은 해에 정해졌거나 장면 대기열이 2개 이상이면 쉰다(가장 낮은 순위).
+   - 난수: 해마다 해시(FNV)로 판정하고 장면 시각도 해시로 정한다. Math.random()·chance()·ri() 를 쓰지 않는다.
+   - 저장: P.flags.v99 = {k:{아이키:{y(열린 해), done, res, why}}}. 아이키 = 이름|출생연도|성별|입양연도. 없으면 새로 만든다(구 저장본 호환).
+   - 문장 개선(v99b): 지문 2문장 + 아이의 물음 + 알고 있는 사실. 아이 나이(장면 시점 k.age)로 12~13 / 14~15 / 16~17 대사를 나눈다. 로직·확률·저장은 불변.
+   - 문장은 상황만 쓰고 아이의 마음(그리움·원망·애정)을 정하지 않는다. */
+const V99_P=.3,V99_LO=12,V99_HI=17,V99_MINYRS=3;
+const V99_WHY={heir:1,orphan:1,entrusted:1};
+const v99F=P=>(P&&P.flags&&P.flags.v99)||null;
+const v99key=k=>k.name+'|'+(P.year-k.age)+(k.female?'f':'m')+'|'+(k.adoptive&&k.adoptive.y);
+function v99hs(s){
+  let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);
+  h^=h>>>13;h=Math.imul(h,0x5bd1e995);h^=h>>>15;return h>>>0;
+}
+const v99str=x=>typeof x==='string'&&x.trim()?x.trim():'';
+/* 쓸 수 있는 기록만 뽑는다 */
+function v99rec(k){
+  const a=k&&k.adoptive;if(!a||!V99_WHY[a.why]||!a.bio||typeof a.bio!=='object')return null;
+  const b=a.bio,fate=v99str(b.fate),fa=v99str(b.father),mo=v99str(b.mother),from=v99str(a.from);
+  if(!fate&&!fa&&!mo)return null;
+  return {why:a.why,fate,fa,mo,from,living:b.living};
+}
+function v99kidOk(P,k){
+  if(!k||!k.adoptive||!v99str(k.name)||k.alive===false||k.alive===undefined)return false;
+  if(typeof k.age!=='number'||k.age<V99_LO||k.age>V99_HI)return false;
+  const a=k.adoptive;if(typeof a.y!=='number'||P.year-a.y<V99_MINYRS)return false;
+  if(k.wed||k.away||k.apart||k.pend||k.lost)return false;
+  if(typeof v52ind==='function'&&v52ind(k))return false;
+  if(!v99rec(k))return false;
+  return true;
+}
+function v99find(P){
+  if(!P||P.dead||P.status!=='free'||P.captive||P.away||!Array.isArray(P.kids))return null;
+  if(!v50peace(P))return null;
+  const q=v99F(P),done=(q&&q.k)||{};
+  return P.kids.find(k=>v99kidOk(P,k)&&!done[v99key(k)])||null;
+}
+const v99live=key=>{const q=v99F(P),r=q&&q.k&&q.k[key];if(!r||r.done||!P||P.dead||P.status!=='free')return false;
+  const k=(P.kids||[]).find(x=>x&&x.adoptive&&v99str(x.name)&&v99key(x)===key);return !!k&&v99kidOk(P,k);};
+
+/* 유형별 '알고 있는 사실' — 한 문장. 저장된 출신·이름·운명만 쓰고, 없는 항목은 생략한다 */
+function v99know(r,nm){
+  const names=r.fa&&r.mo?`친부모 ${r.fa}과(와) ${r.mo}의 이름`:(r.fa||r.mo)?`친부모 ${r.fa||r.mo}의 이름`:'';
+  const ft=r.fate.replace(/고 한다$/,'');
+  const pc=[];
+  if(r.why!=='orphan'&&r.from)pc.push(`${r.from} 출신`);
+  if(names)pc.push(names);
+  if(ft)pc.push(r.why==='orphan'?`친부모가 ${ft}는 전언`:`${ft}는 말`);
+  const L=pc.join(', ');
+  if(r.why==='heir')return `{me}이(가) 아는 것은 ${L}뿐이며, 그 뒤 소식은 모른다.`;
+  if(r.why==='orphan')return `{me}이(가) 아는 것은 ${L}뿐이며, 확인한 것은 없다.`;
+  /* entrusted: bio.living 이 true/false 일 때만 생사 소식을 쓴다 */
+  if(r.living===true)return `{me}이(가) 아는 것은 ${L}이며, 친부모 쪽이 아직 살아 있다는 소식을 들었다.`;
+  if(r.living===false)return `{me}이(가) 아는 것은 ${L}이며, 그 사이 친부모 쪽이 세상을 떠났다는 소식이 닿았다.`;
+  return `{me}이(가) 아는 것은 ${L}뿐이며, 친부모 쪽의 지금 소식은 모른다.`;
+}
+/* 나이 구간(장면이 만들어지는 시점의 k.age): 12~13 짧고 직접적 / 14~15 친부모를 구체적으로 / 16~17 출신과 소식을 분명히 */
+const v99band=a=>a<=13?0:a<=15?1:2;
+const V99_Q=[
+  '"저는 어디서 왔나요?"',
+  '"저를 낳은 분들은 누구이며, 어디 사람입니까?"',
+  '"제 출신과 친부모님의 소식을 분명히 알고 싶습니다."'
+];
+const V99_HEAR=['고개를 끄덕였다','몇 가지를 더 물었다','한동안 말이 없었다'];
+const V99_LEAVE=['더 묻지 않고 물러갔다','더 묻지 않고 일어섰다','알겠다고만 하고 일어섰다'];
+function v99mk(P,k,key){
+  const r=v99rec(k),nm=k.name,term=k.female?'양녀':'양자',bd=v99band(k.age);
+  const end=(res,d)=>{const q=v99F(P),x=q&&q.k&&q.k[key];if(x){x.done=1;x.res=res;}
+    if(typeof k.bond==='number')k.bond=clamp(k.bond+d);};
+  const gone='그 사이 사정이 달라져 이야기는 이어지지 않았다.';
+  const text=`${term} ${nm}이(가) {me}에게 물었다.\n${V99_Q[bd]}\n`+v99know(r,nm);
+  return v7sc('아이의 물음',text,[
+    {t:'기록대로 사실을 알려 준다',sub:'아이와 가까워지기 쉽다',fn:()=>{if(!v99live(key))return gone;end('truth',3);
+      return `{me}이(가) 기록대로 말하자 ${nm}은(는) ${V99_HEAR[bd]}.`;}},
+    {t:'아직은 말하기 어렵다며 미룬다',sub:'아이와 조금 서먹해질 수 있다',fn:()=>{if(!v99live(key))return gone;end('delay',-2);
+      return `{me}이(가) 아직은 말하기 어렵다고 하자 ${nm}은(는) ${V99_LEAVE[bd]}.`;}},
+    {t:'더 자란 뒤 말하자고 약속한다',sub:'작은 신뢰가 쌓인다',fn:()=>{if(!v99live(key))return gone;end('promise',1);
+      return `{me}이(가) 더 자란 뒤 다시 이야기하자고 하자 ${nm}은(는) 고개를 끄덕였다.`;}}
+  ],'가문');
+}
+
+/* ---- 연간 판정: v82~v89 와 같은 방식(yearHook 에서 판정, beginYear 끝에서 장면 투입), 가장 낮은 순위 ---- */
+let V99def=null;
+function v99roll(P){
+  const k=v99find(P);if(!k)return;
+  const f=P.flags||{};
+  if((f.v81&&f.v81.y===P.year)||(f.v50&&f.v50.y===P.year)||V82def||V83def||V84def||V85def||V86def!==null||V87def!==null||V88def!==null||V89def!==null||G.q.length>=2)return;
+  if(v99hs('v99|r|'+v99key(k)+'|'+P.year)/4294967296<V99_P)V99def={y:P.year,key:v99key(k)};
+}
+function v99fire(P,d){
+  const pl=G.run&&G.run.plan;
+  if(!pl||!P||P.dead||P.year!==d.y)return;
+  const k=(P.kids||[]).find(x=>x&&x.adoptive&&v99str(x.name)&&v99key(x)===d.key);
+  if(!k||!v99kidOk(P,k))return;
+  const q=P.flags.v99=P.flags.v99||{};q.k=q.k||{};
+  if(q.k[d.key])return;
+  q.k[d.key]={y:d.y,why:k.adoptive.why};                    /* 열렸음을 먼저 기록: 장면이 끝나지 않아도 같은 아이에게 다시 열리지 않는다 */
+  const s=v99mk(P,k,d.key);if(!s)return;
+  s.live=()=>v99live(d.key);s.v99=k.adoptive.why;
+  pl.items.push({t:.1+(v99hs('v99|t|'+d.key)/4294967296)*.8,type:'scene',scene:s});
+  pl.items.sort((x,y2)=>x.t-y2.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v99roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V99def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V99def;V99def=null;if(d!==null)v99fire(P,d);}catch(e){}
+    return r;
+  };
+})();
+/* ===== v100: 직업 이력 기록 — P.flags.jobHist (기록 전용) =====
+   - 보기만 하는 기록이다. 직업 취득 조건·확률·능력치·재산·명성 효과, 기존 이벤트, v83~v85 후일담, v98 결말 회고는 건드리지 않는다. 난수를 쓰지 않는다.
+   - 저장: P.flags.jobHist = [ {y,j,l,m,s}, ... ]  (구간 하나가 항목 하나, 시간 순)
+       y  직업 구간이 시작된 연도(숫자). 시작 연도를 알 수 없으면 null (s==='u' 일 때만).
+       j  직업 키(JOBS 의 키). null 은 '직업 없는 상태' 구간이다(직업이 있다가 해제된 경우에만 만든다).
+       l  구간 시작 레벨. s==='u' 이면 '처음 관찰한 시점의 레벨'이다(시작 레벨은 알 수 없다).
+       m  그 구간에서 도달한 최고 레벨(같은 직업 안의 승급은 새 항목 없이 m 만 올린다).
+       s  기록 방식:
+          'set'  직업이 바뀌는 순간 setJob·v39Back 을 감싼 코드가 직접 본 것. y 는 그때의 연도로 정확하다.
+          'sync' 연초(yearHook) 대조 또는 호출 직전 대조로 '이미 바뀌어 있음'을 뒤늦게 발견한 것(setJob 을 거치지 않은 직접 대입 등).
+                 y 는 발견한 해이고, 실제로 바뀐 해는 y-1 또는 y 일 수 있다. 새 삶 첫 해에 본 출생 직업(귀족)도 'sync' 이며 이때 y 는 출생 연도다.
+          'u'    jobHist 가 없던 저장본·삶에서 처음 관찰한 현재 직업. y:null (시작 연도를 모름). 과거 이력은 복원하지 않는다.
+   - 같은 직업을 떠났다가 다시 얻으면 새 항목이다. 같은 해에 setJob 이 여러 번이면 항목도 호출 순서대로 여러 개(y 가 같다).
+     직접 대입이 연달아 일어나 연초 대조 전에 끝나면 마지막 상태만 보인다(중간 직업은 알 수 없다).
+   - 상한 24항목. 도달해도 지우거나 합치지 않는다. 더 생기는 변경은 P.flags.jobHistOver={n,y,j,l}(기록하지 못한 변경 수·마지막 변경 연도·직업·레벨)로만 센다.
+     jobHistOver 가 있으면 이력이 불완전하다는 뜻이다.
+   - 변경 이유는 기록하지 않는다(코드에서 확인되는 이유 정보가 없다).
+   - 잘못된 직업 키(JOBS 에 없는 값)·배열이 아닌 jobHist·마지막 항목이 손상된 경우에는 아무것도 쓰지 않고 오류도 내지 않는다. */
+const V100_MAX=24;
+const v100num=x=>typeof x==='number'&&isFinite(x);
+const v100jobOk=j=>typeof j==='string'&&j!==''&&typeof JOBS==='object'&&JOBS!==null&&Object.prototype.hasOwnProperty.call(JOBS,j);
+const v100lastOk=e=>!!e&&typeof e==='object'&&(e.j===null||typeof e.j==='string')&&v100num(e.m);
+/* 현재 직업 상태를 현재의 P 에서 읽는다. 알 수 없는(잘못된) 직업이면 null 을 돌려주고 호출자는 아무것도 하지 않는다 */
+function v100state(P){
+  if(!P||typeof P!=='object')return null;
+  const j=P.job;
+  if(j===null||j===undefined||j==='')return {j:null,l:0};
+  if(!v100jobOk(j))return null;
+  return {j:j,l:(v100num(P.lv)&&P.lv>=0)?P.lv:0};
+}
+/* 기록과 현재 상태를 맞춘다. src: 새 항목에 붙일 기록 방식('set'|'sync') */
+function v100sync(P,src){
+  const st=v100state(P);if(!st)return;
+  const f=P.flags;if(!f||typeof f!=='object')return;
+  let h=f.jobHist;
+  if(h===undefined){ /* 첫 관찰: 과거는 복원하지 않는다 */
+    h=[];
+    if(st.j){
+      if(v100num(P.born)&&P.year===P.born)h.push({y:P.born,j:st.j,l:st.l,m:st.l,s:'sync'}); /* 새 삶의 출생 직업 */
+      else h.push({y:null,j:st.j,l:st.l,m:st.l,s:'u'});                                      /* 시작 연도를 모르는 현재 직업 */
+    }
+    f.jobHist=h;
+    return;
+  }
+  if(!Array.isArray(h))return;
+  const last=h.length?h[h.length-1]:null;
+  if(h.length&&!v100lastOk(last))return; /* 마지막 항목이 손상됐으면(null 포함) 건드리지 않는다 */
+  let lj=last?last.j:null;
+  const ov=f.jobHistOver;
+  if(ov!==undefined){ /* 상한을 넘긴 뒤에는 마지막 항목이 아니라 '마지막으로 본 상태'와 비교한다 */
+    if(!ov||typeof ov!=='object'||Array.isArray(ov)||!(ov.j===null||typeof ov.j==='string'))return;
+    lj=ov.j;
+    if(lj===st.j){if(st.j&&v100num(ov.l)&&st.l>ov.l)ov.l=st.l;return;}
+  }else if(lj===st.j){ /* 같은 직업: 새 구간 없음, 최고 레벨만 */
+    if(last&&st.j&&st.l>last.m)last.m=st.l;
+    return;
+  }
+  if(h.length>=V100_MAX){ /* 상한: 지우지 않고 세기만 한다 */
+    let o=f.jobHistOver;
+    if(o===undefined)o=f.jobHistOver={n:0};
+    o.n=(v100num(o.n)?o.n:0)+1;o.y=P.year;o.j=st.j;o.l=st.l;
+    return;
+  }
+  h.push({y:P.year,j:st.j,l:st.l,m:st.l,s:src});
+}
+/* setJob·v39Back 을 감싼다: 호출 전(이미 바뀌어 있던 것을 먼저 맞춤) → 원래 함수 그대로 → 호출 후('set'). 인수·반환값·호출 횟수는 그대로다 */
+{
+  const sj=setJob;
+  setJob=function(){
+    try{v100sync(P,'sync');}catch(e){}
+    const r=sj.apply(this,arguments);
+    try{v100sync(P,'set');}catch(e){}
+    return r;
+  };
+  const vb=v39Back;
+  v39Back=function(){
+    try{v100sync(P,'sync');}catch(e){}
+    const r=vb.apply(this,arguments);
+    try{v100sync(P,'set');}catch(e){}
+    return r;
+  };
+  /* 연초 대조: 위 두 경로를 거치지 않은 직접 대입(예: 어린아이의 직업 해제)을 뒤늦게 발견한다 */
+  const yh=yearHook;
+  yearHook=function(){
+    const r=yh.apply(this,arguments);
+    try{v100sync(P,'sync');}catch(e){}
+    return r;
+  };
+}
+/* ===== v101: 중요 생애 사건 카드 통합 — 「가족이 팔려 가다」·「해방」 카드 본문에 같은 사건의 서술을 합친다 =====
+   - 같은 사건에서 이미 나오던 일반 로그 서술(회고 줄)을, 이미 있는 사건 카드의 본문으로 옮긴다. 새 카드·새 제목·새 색은 만들지 않는다.
+     카드의 제목·관계/신분 줄·색(kin-down/kin-up)은 v97(120)이 만든 그대로이고, 본문만 달라진다.
+   A. 가족 매각(v12_fam_sold, 028): 서술 두 형태(①주인이 팔았다…지켜볼 수밖에 / ②자리가 비어 있었다…하인이 전했다)를 카드 본문에 그대로 넣는다.
+      ② 는 서술에 주인 이름이 없으므로 본문 맨 앞에 "주인 · {이름}" 한 줄을 둔다(① 은 서술에 주인 이름이 있어 줄을 더하지 않는다). 매각 사실을 되풀이하는 새 문장은 없다.
+   B. 해방(manumit 의 자동 해방 서술 두 형태, 024): 카드 본문 = 기존 사실 문장(v97) + 줄바꿈 + 서술 원문.
+   - 서술은 카드가 만들어지는 것이 확정된 때에만 일반 줄에서 뺀다. 카드가 만들어지지 않으면(같은 해 같은 사람의 소식 카드가 이미 있어 029 의 seen 이 막는 경우 등) 서술은 일반 줄로 그대로 나간다.
+   - 일반 줄에서 빼는 방법: 서술은 연간 줄 목록에 그대로 두고(줄 사이의 시간·계절·카드 위치 계산이 변하지 않게), 그 줄이 피드에 나가는 순간(emitLine)만 건너뛴다.
+     건너뛰는 줄도 역사 노트(notesFor)는 기존과 같은 시점(카드보다 앞)에 낸다 → 「해방된 노예」 노트는 한 번, 순서는 그대로.
+   - 혼인에 따른 즉시 해방(decide 경로)은 서술이 카드보다 먼저 피드로 나가 있으므로, 같은 호출 안에서 그 줄을 피드에서 빼고 카드 본문에 옮긴다(화면 갱신 전이라 보이지 않는다). 이 경로는 원래 역사 노트를 내지 않으므로 노트도 내지 않는다.
+   - 하지 않는 것: 난수·확률·조건·선택지·효과·저장 구조 변경. 선택 사건 「해방의 기회」 결과문, 혼인·도망 등 서술이 없는 해방 카드, 「포로에서 풀려나다」·「주인이 바뀌다」는 건드리지 않는다.
+     서술이 등록되지 않았거나 카드에서 찾을 수 없으면 모든 것이 기존과 똑같이 동작한다. 새 저장 필드 없음(모듈 안의 임시 표만 쓰고 저장하지 않는다). 이미 저장된 과거 피드 항목은 바꾸지 않는다. */
+const V101={skip:[],sold:{},free:null};
+const v101s=x=>typeof x==='string'&&x!=='';
+const v101jf=s=>{try{return typeof jf==='function'?jf(s):s;}catch(e){return s;}};
+function v101Purge(){
+  const y=(typeof P!=='undefined'&&P&&typeof P.year==='number')?P.year:0;
+  V101.skip=V101.skip.filter(s=>s&&typeof s.y==='number'&&s.y>=y-1);
+  for(const k in V101.sold){if(!V101.sold[k]||typeof V101.sold[k].y!=='number'||V101.sold[k].y<y-1)delete V101.sold[k];}
+}
+/* 029 의 소식 카드 훅이 같은 해 같은 소식을 한 장으로 합치는 키와 같은 값. 이 키가 이미 있으면 그 줄은 카드가 되지 않는다 */
+function v101SeenKey(mk){
+  const k=v12kn(mk,false);if(!k)return null;
+  const who=v12kinWho(mk);
+  const grp=V12KN[k][0]==='down'?'down':k;
+  return 'kc_'+grp+':'+(who||mk)+'_'+P.year;
+}
+
+/* ---- A. 가족 매각: 서술(주인이 판 장면)을 표식 줄과 함께 기억해 둔다 ---- */
+{
+  const bw=warFamMark;
+  warFamMark=function(o,lab,state,why,lostCause){
+    let st=null;
+    try{
+      if(state==='lost'&&why==='매각'&&o&&o.name&&typeof lab==='string'&&P&&P.master&&P.master.name&&!G._deciding){
+        const L=G&&G.recap&&G.recap.lines;
+        if(Array.isArray(L)&&L.length){
+          const nar=L[L.length-1],nm=lab+' '+o.name;
+          if(v101s(nar)&&nar.indexOf(nm)>=0&&/팔았/.test(nar)&&nar.indexOf(': 헤어져')<0)
+            st={L,len:L.length,nar,mk:v101jf(nm+': 헤어져 생사를 알 수 없음(실종)'),m:P.master.name};
+        }
+      }
+    }catch(e){st=null;}
+    const r=bw.apply(this,arguments);
+    try{
+      /* 표식 줄이 실제로 줄 목록 끝에 붙었고(억제되지 않았고), 같은 해 같은 사람의 소식 카드가 아직 없을 때만 등록한다 */
+      if(st&&st.L.length===st.len+1&&st.L[st.L.length-1]===st.mk){
+        const key=v101SeenKey(st.mk);
+        if(key&&!P.done[key]){
+          v101Purge();
+          V101.sold[st.mk]={text:st.nar,m:st.m,y:P.year};
+          V101.skip.push({text:st.nar,y:P.year,kind:'sold',mk:st.mk});
+        }
+      }
+    }catch(e){}
+    return r;
+  };
+}
+/* ---- B. 해방: 자동 해방 서술을 기억해 둔다(manumit 이 낸 줄 하나) ---- */
+{
+  const bm=manumit;
+  manumit=function(force,chosen){
+    let s0=null;
+    try{
+      if(P&&P.status==='slave'&&G&&G.recap)s0={rl:Array.isArray(G.recap.lines)?G.recap.lines.length:0,ll:Array.isArray(G.late)?G.late.length:0};
+    }catch(e){s0=null;}
+    const r=bm.apply(this,arguments);
+    try{
+      if(s0&&!chosen&&P.status==='free'){
+        const dec=!!G._deciding,L=dec?G.late:G.recap.lines,n0=dec?s0.ll:s0.rl;
+        if(Array.isArray(L)&&L.length===n0+1&&v101s(L[L.length-1])&&/자유/.test(L[L.length-1]))
+          V101.free={text:L[L.length-1],y:P.year,where:dec?'late':'recap'};
+      }
+    }catch(e){}
+    return r;
+  };
+}
+/* 해방 카드가 만들어지는 순간 서술을 카드 본문으로 옮긴다(카드는 deferred 또는 즉시 피드) */
+function v101FreeMerge(fr,dl,f0){
+  let e=null;
+  if(dl>=0){if(G._defer&&G._defer.length>dl&&G._defer[G._defer.length-1])e=G._defer[G._defer.length-1].e;}
+  else if((G.fid||0)>f0&&G.feed&&G.feed[0])e=G.feed[0];
+  if(!e||e.k!=='event'||e.title!=='해방'||e.pick!=='신분 · 노예 → 자유민'||!v101s(e.text))return false;
+  let ok=false;
+  if(fr.where==='recap'){
+    const L=G.recap&&G.recap.lines;
+    if(Array.isArray(L)&&L.lastIndexOf(fr.text)>=0){V101.skip.push({text:fr.text,y:P.year,kind:'free'});ok=true;}
+  }else{
+    const ll=G.late;
+    if(Array.isArray(ll)&&ll.lastIndexOf(fr.text)>=0){ll.splice(ll.lastIndexOf(fr.text),1);ok=true;}
+    else if(Array.isArray(G.feed)){
+      for(let i=0;i<Math.min(10,G.feed.length)&&!ok;i++){
+        const f=G.feed[i];
+        if(!f||f.k!=='year'||!Array.isArray(f.lines))continue;
+        const j=f.lines.lastIndexOf(fr.text);if(j<0)continue;
+        f.lines.splice(j,1);ok=true;
+        if(!f.lines.length&&!f.news&&!(f.chips&&f.chips.length))G.feed.splice(i,1);
+      }
+    }
+  }
+  if(ok)e.text=e.text+'\n'+fr.text;
+  return ok;
+}
+{
+  const bc=v16card;
+  v16card=function(title,pick,text,kin,hint){
+    let fr=null,dl=0,f0=0;
+    try{
+      if(title==='해방'&&pick==='신분 · 노예 → 자유민'&&V101.free&&V101.free.y===P.year){fr=V101.free;dl=G._defer?G._defer.length:-1;f0=G.fid||0;}
+    }catch(e){fr=null;}
+    const r=bc.apply(this,arguments);
+    if(fr){try{v101FreeMerge(fr,dl,f0);}catch(e){}V101.free=null;}
+    return r;
+  };
+}
+/* 매각 카드가 만들어질 때 본문을 서술로 바꾼다(② 는 주인 이름 줄을 앞에 둔다) */
+{
+  const bk=v12kinCard;
+  v12kinCard=function(k,line){
+    const c=bk.apply(this,arguments);
+    try{
+      const s=V101.sold[line];
+      if(s&&c&&c.title==='가족이 팔려 가다'&&v101s(s.text)){
+        c.text=(s.text.indexOf(s.m)>=0)?s.text:('주인 · '+s.m+'\n'+s.text);
+        delete V101.sold[line];
+      }
+    }catch(e){}
+    return c;
+  };
+}
+/* 서술 줄이 피드에 나가는 순간 건너뛴다. 역사 노트는 기존처럼 그 줄에서 낸다(카드보다 앞) */
+{
+  const be=emitLine;
+  emitLine=function(it){
+    let skip=false;
+    try{
+      if(it&&v101s(it.text)&&V101.skip.length){
+        const i=V101.skip.findIndex(s=>s&&s.text===it.text&&s.y===P.year);
+        if(i>=0){
+          const s=V101.skip[i];V101.skip.splice(i,1);
+          if(s.kind==='sold'){
+            const key=v101SeenKey(s.mk);
+            if(key&&!P.done[key]&&V101.sold[s.mk])skip=true;
+            else delete V101.sold[s.mk]; /* 카드가 되지 않을 줄이면 서술은 일반 줄로 나간다 */
+          }else skip=true;
+          if(skip){
+            if(it.news||(it.chips&&it.chips.length))feedPush({k:'year',season:seasonOf(it.t),news:it.news,lines:[],chips:it.chips});
+            notesFor(it.text);
+          }
+        }
+      }
+    }catch(e){skip=false;}
+    if(skip)return;
+    return be.apply(this,arguments);
+  };
+}
+/* 마지막 안전망: 매각 표식 줄이 처리됐는데 카드가 만들어지지 않았다면(예상 밖) 서술을 일반 줄로 내보낸다 */
+{
+  const bf=feedPush;
+  feedPush=function(e){
+    let mk=null;
+    try{
+      if(e&&e.k==='year'&&Array.isArray(e.lines)){
+        for(const k in V101.sold){if(e.lines.indexOf(k)>=0){mk=k;break;}}
+      }
+    }catch(x){mk=null;}
+    const r=bf.apply(this,arguments);
+    try{
+      if(mk&&V101.sold[mk]){
+        const s=V101.sold[mk];delete V101.sold[mk];
+        bf.call(this,{k:'year',season:e.season,lines:[s.text],chips:[]});
+        notesFor(s.text);
+      }
+    }catch(x){}
+    return r;
+  };
+}
+/* ===== v103: 자동 해방 3년 유예 — 노예가 된 지 3년이 지나기 전에는 자동 해방(ambient0 → manumit())이 통과할 수 없다 =====
+   (자동 해방의 기본 확률 7%→3%는 024 의 숫자 1곳. 능력치 보정식 fame/900+(craft+know)/1500 은 그대로)
+   · 대상은 자동 해방 호출(manumit() — force 없음·chosen 없음)뿐이다. 혼인 해방(force)·「해방의 기회」(chosen)·포로·몸값·도주 등 직접 해방은 손대지 않는다.
+   · 난수: 원본은 유예 설정 해가 아니면 판정마다 Math.random 을 정확히 한 번 쓴다(024:125 chance). 유예로 건너뛰는 해에도 chance(0) 로 정확히 한 번 소비하고 버린다
+     (chance(0)은 항상 거짓이므로 결과에 영향이 없다. Math.random 을 바꿔치지 않는다). 「주인집에 남는다」유예 해(manumit_defer)에는 원본도 난수를 쓰지 않으므로 쓰지 않는다.
+   · 시작 연도 복원(새 저장 필드 없음, 기존 필드만 읽는다)
+       현재 주인 P.master.since 에서 출발한다. 이 주인이 교체로 왔다면(P.master.via 가 sold/death/conquest) 바로 앞의 P.masters 기록이
+       endWhy 가 sold/death/conquest 이고 until === 현재 주인의 since 일 때만 같은 노예 기간으로 잇고, 그 기록도 교체로 온 것이면 같은 식으로 더 거슬러 올라간다.
+       해방(endWhy 없음·'혼인으로 해방')으로 끝난 기록은 잇지 않는다 — 같은 해에 해방된 뒤 다시 노예가 되면 새 주인의 via 가 없어 거기서 새 기간이 시작된다.
+   · 신뢰할 수 없으면(주인 없음, since 가 정수가 아니거나 미래, 교체로 왔는데 이어지는 기록이 없거나 어긋남) 유예를 적용하지 않고 기존 판정을 그대로 둔다.
+     없는 기록을 만들어 채우지 않는다. */
+const V103={GRACE:3,TR:{sold:1,death:1,conquest:1}};
+const v103int=x=>typeof x==='number'&&isFinite(x)&&Math.floor(x)===x;
+/* 현재 노예 기간의 시작 연도. 신뢰할 수 없으면 null */
+function v103Start(){
+  try{
+    const m=P&&P.master;if(!m||!v103int(m.since)||m.since>P.year)return null;
+    const ms=Array.isArray(P.masters)?P.masters:[];
+    let cur=m,start=m.since,i=ms.length-1,guard=0;
+    while(V103.TR[cur.via]){ /* 이 주인은 교체로 왔다 — 앞 주인 기록이 이어져야 한다 */
+      const r=ms[i];
+      if(!r||!V103.TR[r.endWhy]||!v103int(r.since)||!v103int(r.until)||r.until!==cur.since||r.since>r.until)return null;
+      cur=r;start=r.since;i--;
+      if(++guard>200)return null;
+    }
+    return start;
+  }catch(e){return null;}
+}
+{
+  const base=manumit;
+  manumit=function(force,chosen){
+    if(!force&&!chosen&&P&&P.status==='slave'){
+      const st=v103Start();
+      if(st!==null&&P.year-st<V103.GRACE){
+        if(((P.flags&&P.flags.manumit_defer)||0)>=P.year)return; /* 원본도 이 해에는 난수 없이 돌아간다 */
+        chance(0); /* 원본의 판정 난수 1회와 같은 횟수만 소비하고 결과는 쓰지 않는다 */
+        return;
+      }
+    }
+    return base.apply(this,arguments);
+  };
+}
+/* ===== v105: 해방 이후 생업 카드 「새로운 삶」 — 「해방」 카드와 별개의 독립된 카드 =====
+   - 「해방」 카드(033·120·124)는 그대로이고, 120 에서 '이후의 생업은 …' 문장 한 줄만 뺐다. 이름·햇수·사유·서술 합치기(v101)는 변하지 않는다.
+   - 새 카드는 해방 카드가 만들어진 직후(v101 의 서술 합치기가 끝난 뒤), 같은 방식(033 v16card)으로 한 장 더 쌓는다. 새 필드·저장 데이터 없음(모듈 안 임시 표만 쓰고 저장하지 않는다).
+     피드는 최신이 위에 놓이므로 시간 순서상 나중인 이 카드가 해방 카드 바로 위에 보인다(다른 카드와 같은 규칙).
+   - 표시: 제목 「새로운 삶」 / 첫 줄(색 줄) '이전 주인은 X. 그 집에서 N년을 지냈다.' / 본문 '해방 이후의 생업 · {직업}'.
+     첫 줄은 「해방」 카드 본문에서 실제로 확인되는 문장을 그대로 옮긴 것이다(이름만 있으면 '이전 주인은 X.'만, 이름이 없으면 첫 줄 없이 생업 줄만).
+     옮긴 문장은 「해방」 카드 본문에서 뺀다(같은 정보가 두 카드에 반복되지 않게). 새로운 삶 카드를 만들지 않는 경로는 「해방」 카드를 그대로 둔다.
+     「해방의 기회」 경로는 뺀 뒤 본문이 비므로 기존 사유 문장 '주인이 자유를 허락했다.'(v97 의 기존 문구)를 되살린다. 서술·대사는 건드리지 않는다.
+   - 생업이 확인될 때만 만든다. 확인 = 아래를 모두 만족:
+       ① 해방이 manumit 으로 일어났다 — 자동 해방, 또는 선택 「해방의 기회」(manumit(true,true)). 주인과의 혼인(manumit(true))은 직업을 건드리지 않으므로 제외.
+       ② 그 manumit 호출 안에서, 신분이 자유민이 된 뒤 setJob 이 실제로 불렸다(같은 직업을 다시 지정한 경우 포함).
+       ③ 카드를 만드는 시점의 P.job 이 그 직업과 같고, 신분이 자유민이며(재노예화 제외), 14세 이상이다.
+     그 밖의 경로(눈에 띈 포로·몸값·도주·약탈혼·입양 등)는 직업을 추정하지 않고 카드를 만들지 않는다 — 이번 범위가 아니다(추후 별도 검토).
+   - 난수 없음, 효과·확률·직업 지정·신분 변화 없음. manumit·setJob·v16card·decide·yearPass 를 감싸되 인수·반환값·호출 횟수는 그대로다. */
+const V105={cap:null,lib:null};
+const V105_MINAGE=14;
+{
+  /* setJob: manumit 호출 안에서 신분이 이미 자유민일 때의 호출만 적어 둔다 */
+  const sj=setJob;
+  setJob=function(j,l){
+    const r=sj.apply(this,arguments);
+    try{const c=V105.cap;if(c&&P&&P.status==='free'){c.n++;c.j=j;}}catch(e){}
+    return r;
+  };
+  /* manumit: 노예가 자동 해방 또는 선택 해방(chosen)으로 자유민이 되었을 때만 '직업 지정이 있었음'을 기억한다. 혼인(force 만)은 제외 */
+  const bm=manumit;
+  manumit=function(force,chosen){
+    let c=null;
+    try{if(P&&P.status==='slave'&&(!force||chosen))c=V105.cap={n:0,j:null};}catch(e){c=null;}
+    let r;
+    try{r=bm.apply(this,arguments);}finally{if(c)V105.cap=null;}
+    try{if(c&&P.status==='free'&&c.n>0&&typeof c.j==='string'&&c.j)V105.lib={y:P.year,j:c.j,ch:!!chosen};}catch(e){}
+    return r;
+  };
+  /* 한 번의 처리(decide·yearPass) 안에서만 유효하다: 시작과 끝에서 비운다 */
+  let dep=0;
+  const wrap=f=>function(){
+    const top=dep===0;if(top)V105.lib=null;
+    dep++;
+    try{return f.apply(this,arguments);}finally{dep--;if(top)V105.lib=null;}
+  };
+  decide=wrap(decide);
+  yearPass=wrap(yearPass);
+  /* 해방 카드: 기존 처리(v97·v101 포함)가 모두 끝난 뒤에 새 카드를 쌓는다 */
+  const bc=v16card;
+  v16card=function(title,pick,text,kin,hint){
+    let lib=null;
+    try{
+      if(title==='해방'&&pick==='신분 · 노예 → 자유민'&&V105.lib){
+        lib=V105.lib;V105.lib=null;
+      }
+    }catch(e){lib=null;}
+    const n0=G._defer?G._defer.length:-1,f0=G.fid||0;
+    const r=bc.apply(this,arguments);
+    try{
+      if(lib&&lib.y===P.year&&P.status==='free'&&P.job===lib.j&&typeof P.age==='number'&&P.age>=V105_MINAGE){
+        const jb=typeof JOBS==='object'&&JOBS&&JOBS[lib.j]&&JOBS[lib.j].name;
+        if(typeof jb==='string'&&jb){
+          /* 방금 쌓인 「해방」 카드(보류 목록의 마지막 또는 피드 맨 앞)에서 주인·햇수 문장을 확인한다 */
+          let e=null;
+          if(n0>=0){if(G._defer&&G._defer.length>n0&&G._defer[G._defer.length-1])e=G._defer[G._defer.length-1].e;}
+          else if((G.fid||0)>f0&&G.feed&&G.feed[0])e=G.feed[0];
+          if(e&&(e.k!=='event'||e.title!=='해방'||e.pick!=='신분 · 노예 → 자유민'))e=null;
+          let own='';
+          if(e&&typeof e.text==='string'){
+            const mm=/^(이전 주인은 [^.\n]+\.(?: 그 집에서 \d+년을 지냈다\.)?)[ \t]*\n?/.exec(e.text);
+            if(mm){
+              let rest=e.text.slice(mm[0].length).replace(/^[ \t\n]+/,'');
+              if(!rest&&lib.ch)rest='주인이 자유를 허락했다.'; /* 「해방의 기회」: 뺀 뒤 본문이 비므로 기존 사유 문장을 되살린다 */
+              if(rest){own=mm[1];e.text=rest;} /* 본문이 비게 되는 그 밖의 경우는 옮기지 않고 그대로 둔다 */
+            }
+          }
+          const job='해방 이후의 생업 · '+jb;
+          if(own)bc.call(this,'새로운 삶',own,job,'name',hint);
+          else bc.call(this,'새로운 삶',job,'','name',hint);
+        }
+      }
+    }catch(e){}
+    return r;
   };
 }
 </script>
