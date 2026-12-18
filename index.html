@@ -1983,7 +1983,7 @@ function initFamily(p){
   }
 }
 const sibWord=(s)=>{
-  const pre=s.half?'이복 ':'';
+  const pre=s.half?'이복 ':(s.rel==='uterine'?'이부 ':(s.rel==='step'?'의붓 ':''));
   if(s.older)return pre+(P.female?(s.female?'언니':'오빠'):(s.female?'누나':'형'));
   return pre+(s.female?'여동생':'남동생');
 };
@@ -1999,7 +1999,7 @@ function parentsTick(){
         P.flags.fatherDead=1;
         const sd=typeof succDisputeScene==='function'?succDisputeScene():null; /* 족장 가문 장남 아닌 아들: 형과의 후계 다툼(v9_family.js) */
         if(sd)G.q.push(sd);
-        else if(P.sibs.some(s=>sibReach(s)&&s.age>=12)&&P.rank>=2&&P.age>=15&&chance(.6))G.q.push(inheritScene()); /* 유산 갈등 장면이 나오면 재산 몫은 그 장면에서 정해지므로 아래 상속 서술은 건너뛴다 */
+        else if(P.sibs.some(s=>sibReach(s)&&sibHeirKin(s)&&s.age>=12)&&P.rank>=2&&P.age>=15&&chance(.6))G.q.push(inheritScene()); /* 유산 갈등 장면이 나오면 재산 몫은 그 장면에서 정해지므로 아래 상속 서술은 건너뛴다 */
         else if(!P.female&&P.rank===3&&P.status!=='slave'&&P.age>=15&&typeof V7CG==='function'&&V7CG(P)==='steppe')inheritHerd();
       }
     }
@@ -2057,6 +2057,8 @@ const wedOut=o=>!!o&&!!o.wed&&!!o.female;
 /* 시집간 여성 플레이어의 친정 식구(부모·형제)는 같은 가구에 있지 않다(함께 끌려온 사람은 예외). marriedOut 은 v3b 에 있고 호출 시점에는 이미 정의되어 있다 */
 const natalAway=o=>{try{return !!o&&marriedOut(P)&&!o.warTogether&&(o===P.mother||o===P.father||(P.sibs||[]).includes(o));}catch(e){return false;}};
 const kinHere=o=>!!o&&o.alive&&!o.lost&&!o.away&&!o.hidden&&!o.apart&&!wedOut(o)&&!natalAway(o);
+/* v106: 아버지의 유산·후계를 함께 따지는 형제(어머니의 재혼으로 태어난 이부형제·재혼 상대의 자녀인 의붓형제는 제외) */
+const sibHeirKin=s=>!!s&&s.rel!=='uterine'&&s.rel!=='step';
 const sibReach=s=>!!s&&s.alive&&!s.away&&!s.lost&&!s.hidden&&s.apart!=='raid'&&!wedOut(s);
 function kinScene(s,scene){if(scene)scene.kin=s;return scene;}
 function sibsTick(){
@@ -2083,19 +2085,47 @@ function newSiblingScene0(s){
   ],'가정');
 }
 /* 아버지 사망 후 아들 시점의 가축 상속 (Manus inherit_herd): 남성·초원·신분 3(4 이상은 족장 계승 사건 대상)·15세 이상. 재산 +6 */
+/* 몽골 막내 상속 관습이 실제로 적용되는 가구인가 (v52selfHeir 와 같은 기준: 유목 지역 + 본인 부족 몽골족) */
+const v7MgKin=P=>typeof v52gc==='function'&&v52gc(P)==='n'&&tribeBase(P.tribe)==='몽골족'&&!(P.flags&&P.flags.adoptedBy)&&!P.adopt;
 function inheritHerd(){
   if(typeof v52selfHeir==='function'&&v52selfHeir(P)){ /* 플레이어가 막내 후보: 아버지의 화덕과 천막을 이어받는 쪽 */
-    const bro=(P.sibs||[]).some(s=>s&&!s.female&&s.older&&!s.hidden);
+    const bro=(P.sibs||[]).some(s=>s&&s.alive&&!s.female&&s.older&&!s.hidden&&!s.lost&&!s.away); /* 살아 있고 소식이 닿는(사망·실종·포로·매각·숨김 제외) 손위 형제만 분배의 근거 */
     v7L(bro?'아버지가 남긴 가축과 천막을 형제들이 나누었다. 막내인 {me}은(는) 오랜 관습에 따라 아버지의 화덕과 천막을 이어받아 집안의 살림을 지키게 되었다.'
             :'아버지가 남긴 가축과 천막을 {me}이(가) 이어받았다. 아버지의 화덕을 지키며 집안의 살림을 이끌게 되었다.','m_ochigin');
-  }else
+  }else if(v7MgKin(P)&&(P.sibs||[]).some(s=>s&&s.alive&&!s.female&&!s.older&&!s.half&&s.rel!=='uterine'&&s.rel!=='step'&&!s.lost&&!s.away&&!s.hidden&&!s.apart&&!s.adoptive))
+  /* 몽골족이고 더 어린 친남동생이 실제 후계자인 경우: 기존 몽골 관습 문구 */
   v7L('아버지가 남긴 가축과 천막을 형제들이 나누었다. 막내가 아버지의 화덕을 이어받는 오랜 관습에 따라 큰 몫은 막내 형제에게 돌아갔고, {me}은(는) 몇 마리의 말과 양을 얻었다.','m_ochigin');
+  else{ /* 그 밖의 초원 가구: 특정 상속 관습을 주장하지 않는 중립 서술 (형제가 없으면 나누었다고 쓰지 않는다) */
+    const sbs=(P.sibs||[]).filter(s=>s&&s.alive&&!s.hidden&&!s.lost);
+    v7L(sbs.some(s=>!s.female)?'아버지가 남긴 가축과 천막을 형제들이 몫을 나누었고, {me}에게도 말과 양이 돌아왔다.'
+       :(sbs.length?'아버지가 남긴 가축과 천막을 남은 식구들이 몫을 나누었고, {me}에게도 말과 양이 돌아왔다.'
+       :'아버지가 남긴 가축과 천막 가운데 {me}의 몫으로 말과 양이 돌아왔다.')); /* 몽골식 상속이 아니므로 옷치긴 노트를 붙이지 않는다 */
+  }
   fx({wealth:6});addLog('아버지의 가축을 나누어 받았다.');
 }
+/* 몽골 상속 장면 문구: 실제 가족관계(소식이 닿는 형제자매)에 맞춰 분기. 문구만 정하며 판정·효과·난수와 무관한 순수 함수 */
+function v7mgScene(P){
+  const ok=s=>!!s&&s.alive&&!s.lost&&!s.away&&!s.hidden&&!s.apart&&!s.adoptive;
+  const sb=(P.sibs||[]).filter(ok);
+  const oM=sb.some(s=>!s.female&&s.older);              /* 손위 남형제 */
+  const mAny=sb.some(s=>!s.female);                     /* 남성 형제 */
+  const younger=sb.some(s=>!s.older);                   /* 손아래 형제자매(누이동생·이복 포함) */
+  const tail=' 사람 마음이 늘 그렇지는 않다.';
+  if(typeof v52selfHeir==='function'&&v52selfHeir(P)){
+    if(!oM)return '초원에서는 아버지의 천막을 당신이 지키고, 다른 자녀들이 각자의 몫을 받아 나가는 것이 관습이지만,'+tail;
+    return (younger?'초원에서는 아버지의 천막을 당신이 지키고':'초원에서는 막내인 당신이 아버지의 천막을 지키고')+' 형들이 몫을 받아 나가는 것이 관습이지만,'+tail;
+  }
+  if(P.female){
+    if(!mAny)return '가축과 몫을 어떻게 나눌지는 쉽게 정해지지 않고, 사람 마음도 늘 같지는 않다.';
+    return '초원에서는 막내 아들이 아버지의 천막을 지키고 다른 아들들이 몫을 받아 나가는 것이 관습이지만,'+tail;
+  }
+  return oM?'초원에서는 막내가 아버지의 천막을 지키고 형들이 몫을 받아 나가는 것이 관습이지만,'+tail
+           :'초원에서는 막내가 아버지의 천막을 지키고 나머지 형제들이 각자의 몫을 받아 나가는 것이 관습이지만,'+tail;
+}
 function inheritScene(){
-  const s=R(P.sibs.filter(s=>sibReach(s)&&s.age>=12));
+  const s=R(P.sibs.filter(s=>sibReach(s)&&sibHeirKin(s)&&s.age>=12));
   const w=sibWord(s);
-  return kinScene(s,sc('유산을 둘러싼 갈등',`아버지의 장례가 끝나자 ${w} ${s.name}이(가) 가축과 재산의 몫을 다시 따지자고 한다. ${nomadHome(P)?(typeof v52selfHeir==='function'&&v52selfHeir(P)?'초원에서는 막내인 당신이 아버지의 천막을 지키고':'초원에서는 막내가 아버지의 천막을 지키고'):'막내가 아버지의 집을 지키고'} 형들이 몫을 받아 나가는 것이 관습이지만, 사람 마음이 늘 그렇지는 않다.`,[
+  return kinScene(s,sc('유산을 둘러싼 갈등',`아버지의 장례가 끝나자 ${w} ${s.name}이(가) 가축과 재산의 몫을 다시 따지자고 한다. ${nomadHome(P)&&!(typeof v52selfHeir==='function'&&v52selfHeir(P))&&!v7MgKin(P)?'가축과 몫을 어떻게 나눌지는 쉽게 정해지지 않고, 사람 마음도 늘 같지는 않다.':(nomadHome(P)?v7mgScene(P):'몫을 어떻게 나눌지는 쉽게 정해지지 않고, 사람 마음도 늘 같지는 않다.')}`,[
     {t:'관습대로 나눈다',fn:()=>{s.bond=clamp(s.bond+3);fx({wealth:ri(-3,3),wit:2});return '관습에 따라 몫을 나누었다. 불만이 아주 없지는 않았지만 큰 다툼은 없었다.';}},
     {t:'내 몫을 더 요구한다',fn:()=>{s.bond=clamp(s.bond-25);P.harmony=clamp(P.harmony-8);fx({wealth:ri(3,10),fame:-3});return `${s.name}과(와) 서로 언성을 높이다 등을 돌렸다. 몫은 더 얻었지만 형제의 얼굴을 한동안 보지 않았다.`;}},
     {t:'기꺼이 양보한다',fn:()=>{s.bond=clamp(s.bond+20);P.harmony=clamp(P.harmony+6);fx({wealth:-ri(4,9),fame:4,wit:2});return `${s.name}에게 양보하자 형제의 눈시울이 붉어졌다. 이 일로 이웃들이 당신을 의리 있는 사람이라 했다.`;}}
@@ -2205,8 +2235,8 @@ E('half_rival',3,P=>P.rank>=3&&P.age>=12&&P.sibs.some(s=>sibReach(s)&&s.half&&s.
     {t:'어른들 눈에 들 업적을 쌓는 데 힘쓴다',fn:()=>{fx({fame:4,ride:2,arch:2,know:2});return '다툼에 신경 쓰지 않고 자기 길을 갔다. 어른들이 누가 더 쓸 만한지 지켜보고 있다.';}}
   ],'가문 정치'));
 });
-E('sib_rival_chief',2.5,P=>P.rank>=4&&!P.female&&P.age>=18&&P.sibs.some(s=>sibReach(s)&&!s.female&&s.age>=14),P=>{
-  const s=R(P.sibs.filter(s=>sibReach(s)&&!s.female&&s.age>=14));const w=sibWord(s);
+E('sib_rival_chief',2.5,P=>P.rank>=4&&!P.female&&P.age>=18&&P.sibs.some(s=>sibReach(s)&&sibHeirKin(s)&&!s.female&&s.age>=14),P=>{
+  const s=R(P.sibs.filter(s=>sibReach(s)&&sibHeirKin(s)&&!s.female&&s.age>=14));const w=sibWord(s);
   return kinScene(s,sc('형제와의 영지 다툼',`${w} ${s.name}이(가) 영지의 목초지와 병사 몫을 두고 이견을 보였다. 편드는 노욘들도 갈렸다.`,[
     {t:'노욘들을 모아 정식으로 판결을 받는다',fn:()=>{if(roll(.5,P.sk.wit,P.fame)){s.bond=clamp(s.bond-6);fx({fame:5,wealth:6});return '판결이 당신에게 유리하게 났다. 형제는 승복했지만 표정이 차가웠다.';}s.bond=clamp(s.bond-6);fx({fame:-3,wealth:-6});return '판결이 불리하게 났다. 몫을 내주고 물러섰다.';}},
     {t:'몫을 나누고 손을 잡는다',fn:()=>{s.bond=clamp(s.bond+15);fx({wealth:-5,fame:4,wit:3});return '서로 한 발씩 양보했다. 이 형제는 훗날 서로를 지켜 줄 것이다.';}},
@@ -4235,7 +4265,7 @@ const S2N=[
  ['m_udagan','샤먼과 우다간','텡그리 신앙의 샤먼(베키)과 여성 무당(우다간)은 치유, 점복, 제사를 맡았다. 이들의 영향력은 컸고, 칸조차 조언을 구했다. 1206년 쿠릴타이에서 칭기즈 칸을 지지한 샤먼 텝 텡그리가 이후 권력 다툼에서 제거된 일이 전해진다.',/샤먼의 예언/,null,'m_shaman'],
  ['m_first_ride','어린 기수','유목민 아이들은 서너 살부터 말을 타기 시작했다. 말타기는 걷기만큼 일상적인 기술이었고, 훗날 기병의 기초가 되었다.',null,null,null],
  ['m_sib_noble','귀족 형제의 불화','족장·귀족 가문의 형제들은 재산과 지위를 두고 갈라서기 일쑤였다. 칭기즈 칸의 소년 시절 이복형 벡테르를 둘러싼 갈등도 후대에 널리 알려진 이야기다.',/서열을 둘러싼 갈등/,null,null],
- ['m_inherit','유산의 상속','유목민의 상속은 막내아들이 아버지의 천막과 목초지를 잇고 나머지는 일정한 몫을 받아 분가하는 것이 관례였다. 정착 사회에서는 맏아들이 집과 땅을 잇는 경우가 많았다.',/유산을 둘러싼 갈등/,P=>!isMg(P),null],
+ ['m_inherit','유산의 상속','유산을 어떻게 나누는지는 사회와 집안, 시대에 따라 달랐고 한 가지 관습으로 말하기 어렵다. 게임의 상속 장면은 그 다양한 사정을 단순화해 보여 준다.',/유산을 둘러싼 갈등/,P=>!isMg(P),null],
  ['m_marry_steppe','초원의 혼인','초원에서는 씨족 밖의 집안과 혼인하는 족외혼이 원칙이었다. 혼인은 두 집안의 결속이자 동맹이었고, 신랑 측이 신부값을 내는 관습이 널리 퍼져 있었다.',/혼인했다/,P=>isMg(P),null],
  ['m_marry_muslim','이슬람의 혼인','이슬람 법에서는 혼인에 신랑의 혼인 예물(마흐르)과 양가의 합의가 필요했다.',/혼인했다/,P=>V7CG(P)==='muslim',null],
  ['m_marry_east','중원의 혼인','중원 지역에서는 중매와 예물이 오가는 혼례가 일반적이었다. 신부는 시집의 일원이 되었다.',/혼인했다/,P=>V7CG(P)==='east',null],
@@ -4254,7 +4284,7 @@ const S2N=[
  ['m_sorkhokhtani','소르칵타니 베키','툴루이의 아내 소르칵타니 베키는 청혼을 거절하고 네 아들 쿠빌라이·훌라구·아리크부케·몽케를 직접 키워 칸의 자리에 올렸다. 후견인으로서의 과부는 몽골 제국 정치에서 중요한 역할을 했다.',null,null,null],
  ['m_zud2','조드와 상호 부조','눈과 얼음이 풀을 덮는 재해 \'조드\'는 한 번에 가축의 상당수를 잃게 했다. 유목 사회에서는 친족과 이웃의 상호 부조가 생존의 열쇠였다.',/조드/,null,'zud'],
  ['m_plague2','13세기의 돌림병','13세기 유라시아에서는 천연두, 이질, 발진티푸스 같은 돌림병이 군대와 장삿길을 따라 퍼졌다. 병의 원인을 알지 못했기에 사람들은 피난과 기도, 약초에 의지했다.',/역병|전염병/,null,'plague'],
- ['m_ochigin','막내아들(옷치긴)','몽골 관습에서 막내아들(옷치긴, \'불의 주인\')은 아버지의 화덕과 본거지를 이었고, 큰아들들은 일찍 분가해 자기 몫의 가축과 사람을 받았다.',/유산을 둘러싼 갈등/,P=>isMg(P),null],
+ ['m_ochigin','막내아들(옷치긴)','몽골 관습에서 막내아들(옷치긴, \'불의 주인\')은 아버지의 화덕과 본거지를 이었고, 큰아들들은 일찍 분가해 자기 몫의 가축과 사람을 받았다.',/유산을 둘러싼 갈등/,P=>typeof v7MgKin==='function'&&v7MgKin(P),null],
  ['m_feast','연회의 서열','몽골 귀족의 연회에서 자리의 위치와 먼저 마시는 순서는 서열을 드러냈다. 연회는 동맹을 확인하고 불화를 달래는 중요한 정치의 장이었다.',/연회의 독 잔/,null,null],
  ['m_leader','지도자의 지위','초원의 지도자 지위는 완전한 세습은 아니었다. 아들이라도 능력과 충성, 원로들의 지지가 있어야 했다. 칭기즈 칸의 아버지 예수게이가 죽자 부하들 대부분이 어린 테무진을 버리고 떠났다.',/족장 자리의 다툼/,null,null],
  ['m_succ_dispute','형제간 계승 다툼','형제간의 계승 다툼은 초원 지도자 가문에서 흔한 일이었다. 칭기즈 칸이 이복형 벡테르를 제거한 일, 훗날 칸의 아들들이 후계를 두고 갈등한 일이 대표적이다.',/형제와의 영지 다툼|형제와의 다툼/,null,null],
@@ -4751,7 +4781,7 @@ v9ask('c_inheritance',1.2,v9inhCond,P=>{
   const sonsOut=hr?P.kids.filter(k=>k.alive&&!k.female&&k!==hr&&typeof v52ind==='function'&&v52ind(k)).length:0;
   const sonsIn=hr?P.kids.filter(k=>k.alive&&!k.female&&k!==hr&&!(typeof v52ind==='function'&&v52ind(k))&&!kidAway(k)).length:0;
   const optT=hr?('관습대로 막내 '+hr.name+(sonsIn?'에게 화덕을 맡기고, 형들은 몫을 나눠 분가시킨다':(sonsOut?'에게 화덕을 맡기고 이미 따로 난 형들은 그대로 둔다':'에게 화덕을 맡긴다')))
-               :(st?'관습대로 막내에게 화덕을 맡기고, 형들은 몫을 나눠 분가시킨다':'관습대로 맏이에게 집과 농지를 물려준다');
+               :(st?'자녀들에게 각자의 몫을 나누어 주고 살림을 나누도록 한다':'자녀들에게 각자의 몫을 나누어 주고 살림을 나누도록 한다');
   o.push({t:optT,fn:()=>{
     kids().forEach(k=>bd(k,ri(-4,4)));
     return v7RN('관습대로 몫을 나누었다. 이견이 있었으나 대체로 받아들여졌다.','m_inherit');}});
@@ -5145,7 +5175,7 @@ v9ask('f_want_child',1.5,P=>P.female&&P.status!=='slave'&&spHome(P)&&P.age>=16&&
    p_succession(늙은 족장 병석, 일반 이벤트)은 이 다툼이 한 번 일어난 뒤에는 나오지 않는다. --- */
 function succDisputeScene(){
   if(P.female||P.rank<4||P.status!=='free'||P.age<15||P.flags.chief||P.flags.succ_dispute)return null;
-  const bs=(P.sibs||[]).filter(s=>s.alive&&!s.away&&!s.lost&&!s.female&&s.older).sort((a,b)=>b.age-a.age);
+  const bs=(P.sibs||[]).filter(s=>s.alive&&!s.away&&!s.lost&&!s.female&&s.older&&sibHeirKin(s)).sort((a,b)=>b.age-a.age);
   if(!bs.length)return null;
   const b=bs[0];P.flags.succ_dispute=1;
   const chief=()=>{P.flags.chief=1;setJob('lord',P.rank===4?0:1);addLog('아버지의 뒤를 이어 족장이 되었다.');};
@@ -6483,6 +6513,8 @@ function v12kn(line,strict){
   /* 친구의 죽음(v5 tieTick 의 '친구 ○○(이)가 … 세상을 떠났다.')은 가족이 아니므로 '친구의 부고'로 따로 본다 */
   if(/^친구 \S+/.test(line)&&/세상을 떠났다|사망|희생/.test(line))return 'frdeath';
   if(/전란으로 사망|중 희생|세상을 떠났다|여의었다|떠나보냈다/.test(line))return 'death';
+  /* 주인의 죽음(028 v12_master_death)의 다른 표현: 낙마, 원정 전사. 이 문장 형식에만 맞춘다(다른 사건 문구에는 걸리지 않게 줄 첫머리부터 고정) */
+  if(/^(?:주인 )?\S+(?:이\(가\)|[이가]) (?:말에서 떨어진 뒤 끝내 일어나지 못했|원정에 나섰다가 전사했다는 소식이 군영에서 돌아왔)다\./.test(line))return 'death';
   if(/^(아버지|어머니) \S+[을를] .*잃었다\./.test(line))return 'death';
   /* 사산(v43_birthfix): 아이가 울음을 터뜨리지 못했다는 문장도 가족의 부고로 본다 */
   if(/아이는 끝내 울음을 터뜨리지 못했다\./.test(line))return 'death';
@@ -7603,7 +7635,7 @@ v9ask('v18_lady_house',1.0,P=>P.job==='lady'&&v18free(P)&&P.age>=18,P=>{
     add(P.father,'부모','아버지');add(P.mother,'부모','어머니');
     if(P.spouse)add(P.spouse,'배우자',P.female?'남편':'아내');
     (P.kids||[]).forEach(k=>add(k,'자녀',k.female?'딸':'아들'));
-    (P.sibs||[]).forEach(s=>add(s,s.half?'이복':'형제',sibWord(s)));
+    (P.sibs||[]).forEach(s=>add(s,(s.half||s.rel==='step')?'이복':'형제',sibWord(s)));
     return L;
   }
   function chanceFor(m){
@@ -8567,7 +8599,7 @@ function lnChiefDies(f,info){
   /* 이하는 parentsTick 의 아버지 사망 후속 처리와 같다(후계 다툼 → 유산 → 막내 몫) */
   const sd=typeof succDisputeScene==='function'?succDisputeScene():null;
   if(sd)G.q.push(sd);
-  else if(P.sibs.some(s=>sibReach(s)&&s.age>=12)&&P.rank>=2&&P.age>=15&&chance(.6))G.q.push(inheritScene());
+  else if(P.sibs.some(s=>sibReach(s)&&sibHeirKin(s)&&s.age>=12)&&P.rank>=2&&P.age>=15&&chance(.6))G.q.push(inheritScene());
   else if(!P.female&&P.rank===3&&P.status!=='slave'&&P.age>=15&&typeof V7CG==='function'&&V7CG(P)==='steppe')inheritHerd();
 }
 const _lnParentsTick=parentsTick;
@@ -9803,7 +9835,9 @@ function treeHTML(){return typeof v12kinTree==='function'?v12kinTree(treeHTML0()
 function treeHTML0(){
   const wives=[].concat(P.exSpouses||[],P.spouse?[P.spouse]:[],P.cowives||[]);
   const byAge=L=>L.slice().sort((a,b)=>b.age-a.age).map(sibLine).join('');
-  const sib=byAge(P.sibs.filter(x=>!x.half)); /* 친어머니가 같은 형제자매 */
+  const sib=byAge(P.sibs.filter(x=>!x.half&&x.rel!=='step')); /* 친어머니가 같은 형제자매(어머니가 같고 아버지가 다른 이부형제 포함). 의붓형제(rel:'step')는 아래 따로 */
+  const stepL=P.sibs.filter(x=>x.rel==='step'&&!x.hidden); /* v106: 재혼 상대가 데려온(또는 이미 둔) 자녀 — 피가 섞이지 않은 같은 집 형제 */
+  const stepH=stepL.length?`<li class="grp2">의붓형제자매 ${stepL.length}명 <span class="muted">(새 부모가 데려온 아이 · 피가 섞이지 않았다)</span><ul>${byAge(stepL)}</ul></li>`:'';
   const halfL=P.sibs.filter(x=>x.half&&!x.hidden); /* 아버지의 다른 부인에게서 난 아이: 그 부인의 이름·생사는 기록이 없어 만들어 내지 않는다 */
   const half=halfL.length?`<li class="grp2">이복형제자매 ${halfL.length}명 <span class="muted">(아버지의 다른 부인 쪽 · 부인의 이름과 소식은 기록 없음)</span><ul>${byAge(halfL)}</ul></li>`:'';
   /* 약탈혼으로 갈라선 옛 남편(exSpouses·sepKind='raid', 탈출·귀환 전): 다른 소식 끊긴 가족과 같은 양식. 나이는 갈라선 때 기준으로 보인다. 표시만 바뀌고 기록·이벤트는 그대로다 */
@@ -9814,13 +9848,13 @@ function treeHTML0(){
     let inner='';
     if(k.inlaw)inner=`<ul><li>${k.female?'사위':'며느리'} ${esc(k.inlaw.name)} <span class="muted">(${esc(triLab(k.inlaw.tribe))} · ${esc(k.inlaw.desc)})</span>${gk?`<ul>${gk}</ul>`:''}</li></ul>`;
     else if(gk)inner=`<ul>${gk}</ul>`;
-    return `<li>${k.adoptive?(k.female?'양녀':'양자'):(k.female?'딸':'아들')} ${esc(k.name)} <span class="muted">(${k.age}세${k.adoptive&&k.adoptive.bio?' · 친부모 '+esc([k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).join('·')):''}${k.status==='slave'?' · 노예':(k.status==='free'?' · 자유민':'')}${typeof v52tag==='function'?esc(v52tag(k)):''}${k.father&&k.father.name?' · 아버지 '+esc(k.father.name):''}${k.father&&k.father.uncertain?' · 친부 불확실':''}${k.mother&&k.mother!==P.name?' · 어머니 '+esc(k.mother):''}${deadTag(k)}${k.alive&&k.apart==='left'?' · 고향에 남음 · 소식이 끊김':''}${k.alive&&k.warTogether?' · 함께 끌려옴':''}${k.recog?(k.recog.kind==='accepted'?' · 남편이 자녀로 맞음':(k.recog.kind==='cold'?' · 남편이 다르게 대함':' · 남편이 인정하지 않음')):''}${k.apart==='sold'?(k.reun&&k.reun.stage==='met'?' · 다시 만났으나 따로 지냄':' · 헤어져 지냄'):(k.away&&!(k.apart==='left'&&!k.wed)?' · 시댁 부족으로 떠남':(k.wed?' · 혼인':''))})</span>${inner}</li>`;
+    return `<li>${k.adoptive?(k.female?'양녀':'양자'):(k.female?'딸':'아들')} ${esc(k.name)} <span class="muted">(${k.age}세${k.adoptive&&k.adoptive.bio&&[k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).length?' · 친부모 '+esc([k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).join('·')):''}${k.status==='slave'?' · 노예':(k.status==='free'?' · 자유민':'')}${typeof v52tag==='function'?esc(v52tag(k)):''}${k.father&&k.father.name?' · 아버지 '+esc(k.father.name):''}${k.father&&k.father.uncertain?' · 친부 불확실':''}${k.mother&&k.mother!==P.name?' · 어머니 '+esc(k.mother):''}${deadTag(k)}${k.alive&&k.apart==='left'?' · 고향에 남음 · 소식이 끊김':''}${k.alive&&k.warTogether?' · 함께 끌려옴':''}${k.recog?(k.recog.kind==='accepted'?' · 남편이 자녀로 맞음':(k.recog.kind==='cold'?' · 남편이 다르게 대함':' · 남편이 인정하지 않음')):''}${k.apart==='sold'?(k.reun&&k.reun.stage==='met'?' · 다시 만났으나 따로 지냄':' · 헤어져 지냄'):(k.away&&!(k.apart==='left'&&!k.wed)?' · 시댁 부족으로 떠남':(k.wed?' · 혼인':''))})</span>${inner}</li>`;
   }).join('');
   const gcount=P.kids.reduce((s,k)=>s+(k.kids||[]).length,0);
   const a=P.anda;
   return `<div class="tree">
     <ul class="root">${typeof v12masterHTML==='function'?v12masterHTML():''}<li class="grp">부모<ul>${pline(P.father,P.flags&&P.flags.adoptedBy?'친아버지':'아버지')}${pline(P.mother,halfL.length||(P.flags&&P.flags.adoptedBy)?'친어머니':'어머니')}${P.adopt&&P.adopt.by&&P.adopt.by.name?`<li><b>양육자</b> ${esc(P.adopt.by.name)} <span class="muted">(${P.adopt.by.age!=null?P.adopt.by.age+'세 · ':''}${P.adopt.by.rel==='kin'?'친척':'가문·이웃 어른'}${deadTag(P.adopt.by)})</span></li>`:''}${P.flags&&P.flags.adoptedBy&&P.flags.adoptedBy.by&&P.flags.adoptedBy.by.name?`<li><b>${P.flags.adoptedBy.by.female?'양모':'양부'}</b> ${esc(P.flags.adoptedBy.by.name)} <span class="muted">(${P.flags.adoptedBy.by.age!=null?P.flags.adoptedBy.by.age+'세 · ':''}${esc(P.flags.adoptedBy.house||'')} · ${P.flags.adoptedBy.y}년 입적${deadTag(P.flags.adoptedBy.by)})</span></li>`:''}</ul></li>
-    <li class="grp">형제자매 ${P.sibs.filter(s=>!s.hidden&&!s.half).length}명<ul>${sib||(half?'':'<li class="muted">없음</li>')}${half}</ul></li>
+    <li class="grp">형제자매 ${P.sibs.filter(s=>!s.hidden&&!s.half&&s.rel!=='step').length}명<ul>${sib||(half||stepH?'':'<li class="muted">없음</li>')}${half}${stepH}</ul></li>
     <li class="grp">나 · <span class="fam">${esc(P.name)}</span> <span class="muted">(${P.female?'여':'남'} ${P.age}세)</span>
       <ul>${a?`<li class="grp2">안다(의형제)<ul><li>${esc(a.name)} <span class="muted">(${a.age}세 · ${esc(triLab(a.tribe))} · ${esc(a.desc)}${a.alive?'':' · † '+esc(ro(a.cause||'병환'))+' 사망'})</span></li></ul></li>`:''}
       <li class="grp2">배우자 ${wives.length}명<ul>${ws||'<li class="muted">없음</li>'}</ul></li>
@@ -10348,6 +10382,18 @@ title();
    - 확인 여부: localStorage 'tengri_updlog_seen'(기존 저장 키와 별도)에 마지막으로 확인한 기록의 id를 저장한다.
      id 가 그보다 큰 기록이 있으면 NEW 를 보여 준다. 저장소를 못 쓰는 환경에서는 새로고침 전까지만 유지된다. */
 const UPDATE_LOG=[
+  {id:'2026/12/18',date:'2026/12/18',title:'12/18 업데이트',sections:[
+    {h:'새로운 콘텐츠',items:[
+      '자녀의 성장과 독립, 먼저 떠난 자녀를 돌아보는 결말 회고 확장',
+      '입양과 가족 관계를 다룬 새 장면(입양을 청하는 아이, 가난한 집의 아이가 다른 집에 맡겨지거나 입적되는 이야기 등)',
+      '전란 중 가족과 헤어진 아이를 거두는 이야기',
+      '재혼 뒤의 의붓형제, 부모의 편애, 어머니의 유품, 형제 사이의 중재 등 가족 갈등',
+      '몽골 제국에서 세운 군공이 기록되고 칸의 신임과 후원자와의 인연으로 이어지는 이야기',
+      '후원자의 죽음과 몰락, 그 뒤의 관계',
+      '자녀와 손주에게 오는 혼담이 귀족·노얀·황금씨족 집안까지 이어지는 이야기와 황금씨족과 혼인한 자녀의 기록',
+      '귀족 집안의 종과 첩, 그 자녀를 둘러싼 이야기'
+    ]}
+  ]},
   {id:'2026/12/16',date:'2026/12/16',title:'12/16 업데이트',sections:[
     {h:'새로운 콘텐츠',items:[
       '인물의 직업 이력 기록',
@@ -11309,19 +11355,35 @@ const v52st=()=>{P.flags=P.flags||{};return P.flags.v52=P.flags.v52||{ind:{},don
 const v52rec=k=>{const f=typeof P!=='undefined'&&P&&P.flags&&P.flags.v52;return f&&f.ind&&k?f.ind[v52key(k)]||null:null;};
 const v52ind=k=>!!v52rec(k);                              /* 따로 사는 자녀 (가족 관계는 그대로) */
 const v52far=k=>{const r=v52rec(k);return !!r&&!!r.far;}; /* 다른 고장에서 지내는 자녀 */
-const v52tag=k=>{const r=v52rec(k);if(!r)return (typeof P!=='undefined'&&P&&k&&v52heir(P)===k)?' · 부모의 천막을 이을 막내':'';return {married_home:' · 따로 살림',work:' · 타지에서 생업',kin:' · 친척 곁',consent:' · 따로 살림'}[r.form]||' · 따로 지냄';};
+/* P1 표시 보완(가계도 표식 전용): 사망한 자녀는 나이가 멈춰 v52key 의 출생연 계산이 해마다 어긋나, 독립 기록이 있어도 v52rec 이 찾지 못한다.
+   그런 사망 자녀에 한해, 같은 이름·성별의 기록 중 '출생연(b)이 사망 시점 이전이고 기록 연도 나이(r.y-b)가 이 자녀의 사망 나이 이하'인 것이 정확히 하나일 때만 그 기록을 표식에 쓴다.
+   같은 이름·성별의 자녀가 둘 이상이거나 후보가 하나가 아니면 표시하지 않는다. 기록은 읽기만 하며 v52rec/v52ind(논리 판정)는 바꾸지 않는다. */
+const v52recDead=k=>{
+  if(!k||k.alive||typeof P==='undefined'||!P||!P.kids||!P.flags||!P.flags.v52||!P.flags.v52.ind)return null;
+  const sx=k.female?'f':'m',ind=P.flags.v52.ind;
+  if(P.kids.filter(x=>x&&x.name===k.name&&!!x.female===!!k.female).length!==1)return null;
+  let hit=null,n=0;
+  for(const key in ind){const i=key.lastIndexOf('|');if(i<0||key.slice(0,i)!==k.name||key.slice(-1)!==sx)continue;
+    const b=+key.slice(i+1,-1),r=ind[key];if(!r||!(b<=P.year-k.age)||!(r.y-b<=k.age))continue;hit=r;n++;}
+  return n===1?hit:null;
+};
+const v52tag=k=>{const r=v52rec(k)||v52recDead(k);if(!r)return (typeof P!=='undefined'&&P&&k&&v52heir(P)===k)?' · 부모의 천막을 이을 막내':'';return {married_home:' · 따로 살림',work:' · 타지에서 생업',kin:' · 친척 곁',consent:' · 따로 살림'}[r.form]||' · 따로 지냄';};
 const v52kw=k=>k.adoptive?(k.female?'양녀':'양자'):(k.female?'딸':'아들');
 /* 옷치긴(막내아들이 부모 곁에 남음) 후보.
    - 적용: 유목 지역이며 가장(남편, 없으면 본인)의 부족이 '몽골족'일 때만. 타타르·케레이트·나이만·메르키트·옹기라트·오이라트 등은 이 풍습의 근거를 확인하지 못해 제외한다.
    - 후보: 곁에 있는 친아들 중 가장 어린 아들(생존·소식 있음·팔리거나 떠나지 않음·노예 아님·이미 독립하지 않음). 입양 자녀는 후보에서 뺀다(입양 막내의 계승 여부는 근거 불확실).
    - 영구 고정하지 않고 판정 시점의 가족 구성으로 매번 계산한다(막내 사망·실종 → 다음 아들, 더 어린 아들이 태어나면 그 아이). */
 const v52headTribe=P=>tribeBase((P.female&&P.spouse&&P.spouse.tribe)?P.spouse.tribe:P.tribe);
-const v52otc=P=>v52gc(P)==='n'&&v52headTribe(P)==='몽골족';
+/* 옷치긴 적용 여부 고정(S): P.flags.v52.hc = 1(적용)/0(미적용). 필드가 없으면(구형 저장본·아직 고정 전) 현재 가장의 부족으로 판정한다.
+   고정은 새 모듈 135_v52_ochigin_fix.js 가 유목 지역에서 살아 있는 친아들이 처음 확인되는 v52roll 에서 한 번만 한다. 0 은 '미적용으로 고정'이며 '없음'이 아니다. */
+const v52hc=P=>{const f=P&&P.flags&&P.flags.v52;return f&&(f.hc===0||f.hc===1)?f.hc:null;};
+const v52otc=P=>{if(v52gc(P)!=='n')return false;const c=v52hc(P);return c===null?v52headTribe(P)==='몽골족':c===1;};
 function v52heir(P){
   if(!P||!P.kids||!v52otc(P))return null;
   let h=null;
-  P.kids.forEach(k=>{if(k&&k.alive&&!k.female&&!k.adoptive&&!k.pend&&!k.lost&&!k.apart&&!k.away&&k.status!=='slave'&&!v52ind(k)&&(!h||k.age<=h.age))h=k;});
-  return h;
+  /* F: 독립 여부와 상관없이 후보 자격이 있는 가장 어린 친아들을 먼저 고른다(같은 나이면 독립하지 않은 쪽 우선). 그 아들이 이미 독립했다면 형을 대신 올리지 않고 후보 없음이다. */
+  P.kids.forEach(k=>{if(k&&k.alive&&!k.female&&!k.adoptive&&!k.pend&&!k.lost&&!k.apart&&!k.away&&k.status!=='slave'&&(!h||k.age<h.age||(k.age===h.age&&(!v52ind(k)||v52ind(h)))))h=k;});
+  return h&&!v52ind(h)?h:null;
 }
 /* 플레이어 본인이 옷치긴(막내) 후보인가 — 아버지의 집안 쪽에서 본 판정. 상속 서술(inheritHerd·inheritScene)이 쓴다.
    - 남성 플레이어, 유목 지역, 본인 부족이 '몽골족'(포로·투항 표기 제외는 v52gc 가 처리).
@@ -11331,7 +11393,7 @@ function v52selfHeir(P){
   if(!P||P.female||v52gc(P)!=='n'||tribeBase(P.tribe)!=='몽골족')return false;
   if(P.flags&&P.flags.adoptedBy)return false;
   if(P.adopt)return false;
-  return !(P.sibs||[]).some(s=>s&&s.alive&&!s.female&&!s.older&&!s.half&&!s.lost&&!s.away&&!s.hidden&&!s.apart&&!s.adoptive);
+  return !(P.sibs||[]).some(s=>s&&s.alive&&!s.female&&!s.older&&!s.half&&s.rel!=='uterine'&&s.rel!=='step'&&!s.lost&&!s.away&&!s.hidden&&!s.apart&&!s.adoptive);
 }
 /* 지역 구분: v51 의 판정 재사용 */
 const v52reg=P=>v51fNomad(P)?'nomad':P.pol==='goryeo'?'gory':P.pol==='xia'?'xia':v51fPer(P)?'per':v51fSlav(P)?'slav':v51fEu(P)?'eu':v51fGeo(P)?'geo':v49gJur(P)?'jur':v49gHan(P)?'han':'other';
@@ -11894,7 +11956,7 @@ v9run('v54_g_move',0.9,v54gOk,P=>{
    저장 구조·가족·연표 데이터는 읽기만 한다. 중복 방지는 기존 o.cool(P.cd) 방식을 따른다. */
 
 /* ---------- 연표에서 실제 사건 고르기(읽기 전용) ---------- */
-const V55KIN=/^(이복 )?(아버지|어머니|아들|딸|손자|손녀|형|누나|오빠|언니|남동생|여동생|동생|형제|자매|누이|배우자|아내|남편|친구|자녀|아이)[ 를을]/;
+const V55KIN=/^(이복 |이부 |의붓 )?(아버지|어머니|아들|딸|손자|손녀|형|누나|오빠|언니|남동생|여동생|동생|형제|자매|누이|배우자|아내|남편|친구|자녀|아이)[ 를을]/;
 function v55cats(P){
   const out={marry:[],child:[],job:[],loss:[]};
   const kn=(P.kids||[]).map(k=>k&&k.name).filter(Boolean);
@@ -14446,6 +14508,7 @@ const cbFresh=P=>cbFreshF(P)||cbFreshM(P);
 const cbOn=P=>!!(P.spouse&&P.spouse.alive&&cbCw(P).length&&v9poly(P)&&v7nf(P));
 const cbChina=P=>typeof V7CG==='function'&&['east','jiangnan'].includes(V7CG(P))||P.pol==='jin'||P.pol==='song';
 const cbSteppe=P=>typeof V7CG==='function'&&V7CG(P)==='steppe';
+const cbMongol=P=>cbSteppe(P)&&typeof tribeBase==='function'&&tribeBase(P.tribe)==='몽골족';
 const cbMyKids=P=>P.kids.filter(k=>k.alive&&!k.adoptive);
 const cbSons=P=>cbMyKids(P).filter(k=>!k.female);
 /* 다른 부인 쪽 아이들(여성: cw.kids, 남성: 그 부인 이름의 P.kids) */
@@ -14572,7 +14635,7 @@ v9ask('cb_heir_rivalry',1.7,P=>cbHalfHere(P)&&(['cool','hurt'].includes(cbSt(P))
   P.done.cb_heir_rivalry=1;
   const china=cbChina(P),steppe=cbSteppe(P);
   const base=P.female?`남편이 나이를 먹어 가면서 집안의 후계가 입에 오르기 시작했다. ${P.name}의 아이들과 다른 부인의 아이들 사이에서 누가 앞서는지를 두고 말이 갈렸다.`:`집안의 후계를 둘러싼 말이 두 처소 사이에서 오가기 시작했다. 누구의 아들이 이 집의 몫을 크게 가져가는지를 두고 어른들의 표정이 굳어 간다.`;
-  const reg=steppe?' 초원에서는 막내가 아버지의 천막을 잇는 것이 옛 도리지만, 부인마다 서열이 달라 어느 아이를 막내로 칠지부터 말이 갈린다.':china?' 정실의 아들이 적자로서 먼저라는 것이 예법이지만, 아들이 없거나 약한 쪽이 있으면 서자라도 몫을 다툴 수 있다고 말하는 이들이 있다.':'';
+  const reg=steppe?(cbMongol(P)?' 초원에서는 막내가 아버지의 천막을 잇는 것이 옛 도리지만, 부인마다 서열이 달라 어느 아이를 막내로 칠지부터 말이 갈린다.':' 누가 아버지의 천막과 살림을 이을지를 두고, 부인마다 서열이 달라 어느 아이를 앞세울지부터 말이 갈린다.'):china?' 정실의 아들이 적자로서 먼저라는 것이 예법이지만, 아들이 없거나 약한 쪽이 있으면 서자라도 몫을 다툴 수 있다고 말하는 이들이 있다.':'';
   return v7sc('후계를 둘러싼 불씨',base+reg,[
     {t:P.female?'남편에게 아이들의 몫을 분명히 해 달라고 청한다':'후계와 몫을 공개적으로 정해 둔다',sub:'질서 +, 상대의 반감',fn:()=>{
       if(v7roll(.5+cbHm(P)/300,P.sk.social||0)){v9hm(-2);P.flags.cb_clear=1;cbMine(P).forEach(k=>{k.bond=Math.min(100,(k.bond||50)+4);});return P.female?`남편은 한참 생각하다가 아이들의 몫을 가족 앞에서 밝혔다. 모두가 만족한 것은 아니었으나 더는 소문으로 다툴 일이 줄었다.`:`몫을 분명히 하자 말이 줄었다. 한쪽 처소가 서운해했지만, 분명한 선이 있다는 것만으로도 집안은 조용해졌다.`;}
@@ -14628,7 +14691,7 @@ v9ask('cb_half_inherit',1.7,P=>cbHalfHere(P)&&P.age>=45&&P.age<=75&&v7nf(P)&&cbM
   P.done.cb_half_inherit=1;
   const a=cbMine(P).find(k=>k.age>=18),b=cbOtherKids(P).find(k=>k.age>=18);
   const t=`${a.name}과(와) ${b.name}이(가) 재산의 몫을 두고 다투고 있다는 말이 들려왔다. 어머니가 다른 형제는 서로 보는 눈이 다르다. ${a.name}은(는) ‘내 어머니가 먼저 이 집에 들어왔다’고 하고, ${b.name}은(는) ‘아버지가 마지막까지 내 어머니의 처소를 찾았다’고 한다.`
-    +(cbSteppe(P)?' 가축과 목초지를 어떻게 나눌지는 막내의 몫과 맏이의 몫을 두고 풀이가 갈린다.':cbChina(P)?' 적자와 서자의 몫이 법으로 정해져 있으나, 그 틈에서 다툼이 자란다.':'');
+    +(cbSteppe(P)?(cbMongol(P)?' 가축과 목초지를 어떻게 나눌지는 막내의 몫과 맏이의 몫을 두고 풀이가 갈린다.':' 가축과 목초지를 어떻게 나눌지를 두고 풀이가 갈린다.'):cbChina(P)?' 적자와 서자의 몫이 법으로 정해져 있으나, 그 틈에서 다툼이 자란다.':'');
   return v7sc('배다른 자식들의 몫',t,[
     {t:'법도와 관례대로 공평하게 나눈다',sub:'공정 +, 몇몇의 불만',fn:()=>{v9hm(2);fx({fame:2});cbMine(P).concat(cbOtherKids(P)).forEach(k=>{k.bond=Math.min(100,(k.bond||50)+2);});return '관례를 따져 몫을 나누었다. 불만이 없지는 않았으나 근거가 분명해 이의가 오래가지 못했다.';}},
     {t:'친자식에게 조금 더 얹어 준다',sub:'친자식 정 +, 상대의 반감',fn:()=>{v9hm(-6);a.bond=Math.min(100,(a.bond||50)+6);b.bond=Math.max(0,(b.bond||50)-8);return `${a.name} 쪽에 조금 더 후하게 주었다. ${b.name}은(는) 아무 말 없이 받았지만 얼굴에는 서운함이 번졌다. 이 일은 쉽게 잊히지 않을 것이다.`;}},
@@ -14643,7 +14706,7 @@ v9ask('cb_sons_m',1.7,P=>!P.female&&cbOn(P)&&P.age>=42&&P.age<=70&&cbSons(P).fil
   P.done.cb_sons_m=1;
   const sons=cbSons(P).filter(k=>k.age>=14);
   const a=sons[0],b=sons.find(k=>k.mother!==a.mother)||sons[1];
-  return v7sc('어머니가 다른 두 아들',`${a.name}과(와) ${b.name}이(가) 사사건건 부딪친다. 어머니가 다른 두 아들은 서로 자신이 아버지의 뒤를 이어야 한다고 생각한다. 두 어머니도 말없이 서로의 아들을 경계한다.`+(cbSteppe(P)?' 막내가 천막을 잇는 풍습이 있지만 누가 막내인지를 두고도 말이 있다.':''),[
+  return v7sc('어머니가 다른 두 아들',`${a.name}과(와) ${b.name}이(가) 사사건건 부딪친다. 어머니가 다른 두 아들은 서로 자신이 아버지의 뒤를 이어야 한다고 생각한다. 두 어머니도 말없이 서로의 아들을 경계한다.`+(cbSteppe(P)?(cbMongol(P)?' 막내가 천막을 잇는 풍습이 있지만 누가 막내인지를 두고도 말이 있다.':' 누가 아버지의 천막과 살림을 이을지를 두고도 말이 있다.'):''),[
     {t:'후계를 한 사람으로 분명히 정한다',sub:'질서 +, 한쪽 어머니의 서운함',fn:()=>{v9hm(-4);fx({fame:1});return `${P.name}은(는) 가족 앞에서 후계를 정했다. 선택받지 못한 쪽은 입을 다물었으나 그 어머니의 눈빛은 오래 어두웠다.`;}},
     {t:'몫을 나누어 둘 모두에게 독립할 길을 열어 준다',sub:'재물 −, 화목 +',fn:()=>{loseWealth(.06);v9hm(5);return '재산을 나누어 각자 살림을 낼 수 있게 해 주었다. 부담은 컸지만 두 아들은 서로 부딪칠 일이 줄었다.';}},
     {t:'두 아들을 함께 일하게 하여 서로를 알게 한다',sub:'성공하면 형제의 정',fn:()=>{
@@ -15337,8 +15400,10 @@ prq('pr_step_baby',1.2,P=>{
   P.done.pr_step_baby=1;
   const st=P.stepPar,q=P[P.flags.pRem.k];
   const f=chance(.5);
-  const s={name:nameFor(cultureOf(P),f,null),female:f,age:0,alive:true,older:false,half:true,bond:55,stepBorn:true};
-  P.sibs.push(s);addLog(`${f?'이복 여동생':'이복 남동생'} ${s.name}이(가) 태어났다.`);
+  /* v106: 남은 부모가 어머니이면(새 아버지와의 아이) 어머니가 같은 '이부'(half:false, rel:'uterine'), 아버지이면(새 어머니와의 아이) 아버지가 같은 '이복'(half:true, rel:'agnate'). half 의 뜻(아버지의 다른 부인의 아이)은 그대로다 */
+  const viaMother=P.flags.pRem.k==='mother';
+  const s={name:nameFor(cultureOf(P),f,null),female:f,age:0,alive:true,older:false,half:!viaMother,rel:viaMother?'uterine':'agnate',bond:55,stepBorn:true};
+  P.sibs.push(s);addLog(`${viaMother?'이부':'이복'} ${f?'여동생':'남동생'} ${s.name}이(가) 태어났다.`);
   const t=`${q.name}과(와) ${st.name} 사이에 아이가 태어났다. ${f?'딸':'아들'} ${s.name}(이)다. 어머니가 다르거나 아버지가 다른 동생이 생긴 셈이다. 집안은 오랜만에 활기가 돌았고, 사람들은 두 사람의 새 삶이 자리를 잡았다고 말했다.`;
   return v7sc('새로 태어난 동생',t,[
     {t:'기쁘게 안아 보고 이름을 불러 준다',sub:'동생과 정이 든다',fn:()=>{s.bond=75;P.flags.stepBond=Math.min(100,(P.flags.stepBond||50)+8);fx({hp:1});return `${P.name}은(는) 갓난아이를 조심스럽게 안아 보았다. ${st.name}이(가) 고마운 눈으로 바라보았다.`;}},
@@ -18953,6 +19018,1400 @@ const V105_MINAGE=14;
         }
       }
     }catch(e){}
+    return r;
+  };
+}
+/* ===== v106: 형제자매 관계 구분 — 친형제 / 이복(아버지 같음) / 이부(어머니 같음) / 의붓(피가 섞이지 않음) =====
+   기록: P.sibs 항목의 보조 속성 rel 하나. 새 저장 필드는 만들지 않는다(P.sibs 항목 안의 속성이고, 없으면 예전과 같다).
+     rel 없음(예전 저장·일반 형제) → half 가 true 면 이복, 아니면 친형제 (half 의 뜻 — 아버지의 다른 부인에게서 난 아이 — 은 그대로)
+     rel:'agnate'  아버지가 같고 어머니가 다르다(half:true). 새 어머니와 아버지 사이에 태어난 아이 등
+     rel:'uterine' 어머니가 같고 아버지가 다르다(half:false). 어머니가 재혼해 새 아버지와 낳은 아이. 가계도에서는 '친어머니가 같은 형제자매'에 놓이고 말머리는 '이부'
+     rel:'step'    재혼 상대가 데려온 아이(half:false, stepKid:true, from:새 부모 이름). 피가 섞이지 않았다. 가계도에서는 따로 '의붓형제자매'
+   유산·후계: 이부·의붓은 아버지의 유산·후계 판정에서 빠진다(sibHeirKin, 007). 입양아(P.kids 의 adoptive)와는 다른 기록이다. 혼인 후보를 고르는 쪽은 형제 기록을 읽지 않는다.
+   예전 저장 호환: 이 모듈 이전의 pr_step_baby 는 어머니 쪽 재혼에서도 half:true 로 기록했다. 불러올 때와 해가 바뀔 때 한 번씩 rel 이 없는 stepBorn 항목을 바로잡는다(멱등). */
+const sibRel=s=>!s?'full':(s.rel||(s.half?'agnate':'full'));
+const sibIsBlood=s=>sibRel(s)!=='step';
+function v106fixSibs(Pl){
+  if(!Pl||!Pl.sibs)return;
+  const k=Pl.flags&&Pl.flags.pRem&&Pl.flags.pRem.k;
+  Pl.sibs.forEach(s=>{
+    if(!s||!s.stepBorn||s.rel)return;
+    if(k==='mother'){s.half=false;s.rel='uterine';}else s.rel='agnate';
+  });
+}
+/* 재혼 상대의 자녀를 의붓형제로 더한다(3단계 사건이 쓴다). 친자녀·입양아와 섞이지 않는다 */
+function v106addStepSib(Pl,o){
+  o=o||{};const f=!!o.female;
+  const s={name:o.name||nameFor(cultureOf(Pl),f,null),female:f,age:o.age==null?ri(2,16):o.age,alive:true,older:o.age==null?true:o.age>Pl.age,half:false,rel:'step',stepKid:true,from:(Pl.stepPar&&Pl.stepPar.name)||null,bond:o.bond==null?45:o.bond};
+  Pl.sibs.push(s);return s;
+}
+{
+  const l=loadGame;
+  loadGame=function(){const r=l.apply(this,arguments);try{if(r)v106fixSibs(P);}catch(e){}return r;};
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v106fixSibs(P);}catch(e){}return r;};
+}
+/* ===== v107: 입양·양육 경로 확장 (2단계) — 새 모듈. 기존 v36·v37·v40·v41·v99 의 코드·확률·쿨다운·문구는 바꾸지 않는다 =====
+   기존 경로(그대로): v36 후계자 · v37 전쟁고아(부모 잃은 아이) · v40 맡아 달라는 청(생계 곤란으로 맡겨진 아이) · v41 플레이어 본인의 입적 · 024 부모를 잃은 아이의 양육자(P.adopt).
+   새로 더하는 것
+   [플레이어 본인의 어린 시절 — 6~13세, 부모 중 한 분 이상이 곁에 있어야 한다]
+     v107_entrust 「맡겨지는 아이」   살림이 어려워(재산 3 이하의 가난한 집, rank≤1) 아이를 다른 집에 맡기거나 입적시킨다. 어디서나 일어날 수 있다.
+         맡김 → P.adopt={by,year,why:'hardship'}(부모는 살아 있다. 신분·상속·혼인에는 쓰이지 않는다),
+         입적 → P.flags.adoptedBy(v41 과 같은 모양, why:'hardship', consent:'parent'|'guardian').
+     v107_sold    「팔려 가는 아이」   생계 곤란으로 아이가 팔려 노예가 된다. 근거가 확인된 곳만: 금(jin)·남송(song)의 가난한 집(rank≤1), 1200~1279년.
+         (몽골·초원·고려·서하·호라즘·페르시아·러시아·위구르는 이 사건이 일어나지 않는다. 입양이 아니라 노예 신분 경로다.)
+         신분만 P.status='slave' 로 바꾸고 P.master 는 기존 v12sync 가 만든다 → v103 해방 유예·해방·매각 기록과 그대로 호환. 기록 P.flags.v107_sold={y,by:'parent'}.
+     v107_war_found 「전란 뒤에 거두어진 아이」 전란을 겪고 살아남은 아이(P.flags.conquered&&survivor)가 자유민 신분으로 군인 집안에 거두어진다.
+         → P.flags.adoptedBy(why:'war') 또는 이웃 어른의 보살핌 P.adopt(why:'orphan' 과 같은 모양). 노예·인질 경로와는 겹치지 않는다(자유민일 때만).
+   [플레이어가 아이를 들이는 경로 — 기존 입양아와 같은 방식(v36AddAdoptee)으로 P.kids 에 등록, 생존 입양아가 있으면 제안하지 않는다]
+     v107_asks     「입양을 청하는 아이」  고아가 스스로 찾아와 거두어 달라고 청한다. adoptive.why='asked'. 부모의 이름·고향은 모른다(bio.fate 만).
+     v107_captive  「전리품 속의 아이」    원정 직후 노예 신분의 아이가 눈에 띈다. 양자로 들이면 입적과 동시에 해방된다(순서: ① 노예 신분에서 풀어 준다 ② 자유민으로 입적).
+                  아이는 노예로 기록되지 않고 곧바로 자유민 입양아가 된다. adoptive.why='captive'. 노예 소유 목록은 6단계에서 별도 구조로 만든다.
+   [후일담]
+     v99 입양아의 물음: V99_WHY 에 asked·captive 를 더하고, 질문의 '알고 있는 사실' 문장은 저장된 것만 쓴다(v99know 를 새 유형에 한해 감싼다).
+     v107_self    「나의 출신을 묻다」 플레이어 본인이 입적·양육된 경우 자란 뒤 한 번, 저장된 기록(양육자·입적 사정·친부모 이름)만으로 출신을 되돌아본다. 모르는 것은 모른다고 쓴다.
+     v98 결말 회고: v98Adopt 를 감싸 새 유형 기록을 문장으로 더한다(기존 유형의 결말 문장은 그대로).
+   새 저장 필드: 없음(기존 P.adopt·P.flags.adoptedBy·P.kids 의 adoptive 와 같은 모양에 why 값만 더한다). 새 플래그는 P.flags 안의 표지뿐: v107_child, v107_sold, v107_n, v107_self.
+   역사 표현: 가난 때문에 아이를 맡기거나 파는 일이 중국 쪽에서 있었다는 정도만 서술하고 법·가격은 쓰지 않는다. 입양 계승권은 단정하지 않는다. */
+V41_DESC.hardship=['아이를 맡아 줄 수 있는 친척 집안','자식이 없어 아이를 들이고 싶어 하던 집안'];
+V41_DESC.war=['아이를 거두어 준 군인 집안'];
+V99_WHY.asked=1;V99_WHY.captive=1;
+
+const v107home=P=>isMg(P)?'천막':'집';
+const v107guardOk=P=>!!(typeof v41Guard==='function'&&v41Guard(P));
+const v107kid=(P,lo,hi)=>P.status==='free'&&!P.dead&&P.age>=lo&&P.age<=hi&&!P.spouse&&!(P.kids&&P.kids.length)&&!P.flags.adoptedBy&&!P.adopt&&!P.lineage&&!P.gest&&!P.flags.v107_child;
+const v107kin=(P,rel)=>{const f=chance(.5);return{name:nameFor(cultureOf(P),f,null),female:f,age:P.age+ri(18,32),rel};};
+const v107ageTxt=a=>a===0?'갓난아이 때':a+'살 때';
+
+/* ---------- 1) 맡겨지는 아이(생계 곤란) ---------- */
+v9ask('v107_entrust',0.25,P=>v107kid(P,6,13)&&P.rank<=1&&P.wealth<=3&&!P.flags.orphan&&v107guardOk(P)&&P.year>=1195,P=>{
+  P.flags.v107_child=1;
+  const h=v107home(P);
+  return v7sc('맡겨지는 아이',`살림이 어려운 해가 길어졌다. 부모는 식구를 다 먹이기 어렵다며 밤마다 낮은 목소리로 이야기를 나누었고, 아이 하나를 다른 ${h}에 맡기자는 말이 나왔다. 그 아이가 {me}이(가) 될 수 있다는 것을 {me}은(는) 알아챘다.`,[
+    {t:'친척의 '+h+'에 맡겨진다',sub:'부모는 그대로, 한동안 떨어져 산다',fn:()=>{
+      const by=v107kin(P,'kin');P.adopt={by,year:P.year,why:'hardship'};
+      addLog(by.name+'의 '+h+'에 맡겨져 지내게 되었다.');fx({wit:1});v7gr('social',1.5);
+      return v7RN(`부모는 {me}을(를) 친척 ${by.name}의 ${h}에 맡겼다. 입 하나가 줄어든 살림은 조금 숨을 돌렸고, {me}은(는) 남의 ${h}에서 눈치를 보며 자라는 법을 배웠다.`,'m_orphan');}},
+    {t:'자식 없는 집안의 양자로 들어간다',sub:'새 집안의 이름으로 살지만 친부모의 이름은 남는다',fn:()=>{
+      const a=v41Make(P,'hardship',P.age);v41Done(P,a);
+      addLog(`${a.house}의 양자로 입적되었다.`);fx({wealth:2,wit:1});
+      return v7RN(`부모는 ${a.house}과(와) 이야기를 맞추고 {me}을(를) 그 집의 양자로 들이기로 했다. 입적의 절차가 치러졌고, {me}은(는) ${v41Role(a)} ${a.by.name}의 집에서 지내게 되었다. 친부모의 이름과 본래 출신은 기록에 그대로 남았다.`,'m_orphan');}},
+    {t:'식구와 함께 굶주림을 견딘다',sub:'다 같이 어려운 시간을 보낸다',fn:()=>{
+      fx({hp:-2,wit:1});addLog('어려운 해를 식구와 함께 견뎠다.');
+      return v7RN('{me}은(는) 어디로도 가지 않겠다고 했다. 식구들은 한 그릇을 나누어 먹으며 그 해를 넘겼다. 몸은 상했으나 가족은 흩어지지 않았다.');}}
+  ],'가문');
+},{once:true});
+
+/* ---------- 2) 팔려 가는 아이(근거가 확인된 곳만: 금·남송의 가난한 집) ---------- */
+const V107_SALE_POL={jin:1,song:1};
+v9ask('v107_sold',0.12,P=>v107kid(P,7,13)&&P.rank<=1&&P.wealth<=3&&!P.flags.orphan&&!!V107_SALE_POL[P.pol]&&P.year>=1200&&P.year<=1279&&v107guardOk(P),P=>{
+  P.flags.v107_child=1;
+  const sell=(why)=>{
+    P.status='slave';P.flags.v107_sold={y:P.year,by:'parent'};
+    addLog('가난 때문에 부모의 손에서 남의 집으로 넘겨졌다.');fx({hp:-3,fame:-1});
+    return v7RN(`${why}값이 오가고 {me}은(는) 남의 집으로 넘겨졌다. 신분은 그 집의 노예가 되었다. 떠나는 길에 부모의 얼굴을 몇 번이고 돌아보았다.`);
+  };
+  return v7sc('팔려 가는 아이','흉년이 길어지자 부모는 끝내 아이 하나를 남의 집에 넘기기로 마음을 굳혔다. 값을 받으면 나머지 식구는 겨울을 넘길 수 있다고 했다. 그 아이가 {me}이(가) 되었다.',[
+    {t:'말없이 따른다',sub:'노예의 몸으로 살게 된다',fn:()=>sell('')},
+    {t:'울며 매달린다',sub:'부모가 마음을 돌릴 수도, 그대로 팔릴 수도 있다',fn:()=>{
+      if(v7roll(.4)){fx({hp:-2,wealth:-3});addLog('부모가 마음을 돌려 팔려 가지 않았다.');
+        return v7RN('{me}이(가) 매달려 울자 부모는 한참을 말없이 앉아 있다가 끝내 아이를 보내지 않기로 했다. 그 겨울은 유난히 길고 배고팠다.');}
+      return sell('매달려 보았으나 소용이 없었다. ');}},
+    {t:'이웃의 어른에게 사정을 말해 본다',sub:'누가 대신 맡아 줄지도 모른다',fn:()=>{
+      if(v7roll(.35)){const by=v107kin(P,'elder');P.adopt={by,year:P.year,why:'hardship'};
+        addLog(by.name+'의 '+v107home(P)+'에 맡겨져 지내게 되었다.');fx({wit:1});
+        return v7RN(`이웃의 어른 ${by.name}이(가) 사정을 듣고 {me}을(를) 대신 맡겠다고 나섰다. 부모는 값을 받지는 못했으나 아이를 남의 손에 팔지 않고 넘길 수 있었다.`,'m_orphan');}
+      return sell('이웃에 사정을 말해 보았으나 나서는 이가 없었다. ');}}
+  ],'가문');
+},{once:true});
+
+/* ---------- 3) 전란 뒤에 거두어진 아이(자유민으로 남은 경우만) ---------- */
+v9ask('v107_war_found',0.6,P=>v107kid(P,4,13)&&!!P.flags.conquered&&!!P.flags.survivor&&P.rank<3,P=>{
+  P.flags.v107_child=1;
+  const h=v107home(P);
+  return v7sc('전란 뒤에 거두어진 아이','전란이 휩쓸고 간 자리에 부모를 잃은 {me}이(가) 홀로 남아 있었다. 지나던 군인이 아이를 발견하고 걸음을 멈추었다.',[
+    {t:'군인의 '+h+'으로 따라간다',sub:'그 집안의 양자로 입적된다',fn:()=>{
+      const a=v41Make(P,'war',P.age);v41Done(P,a);
+      addLog(`${a.house}에 거두어져 양자로 입적되었다.`);fx({wealth:1,wit:1});
+      return v7RN(`군인은 {me}을(를) 자신의 ${h}으로 데려가 아내와 의논한 끝에 양자로 들이기로 했다. ${v41Role(a)} ${a.by.name}은(는) 아이의 친부모 이름을 아는 대로 적어 두었고, 본래 출신은 기록에 그대로 남았다.`,'m_orphan');}},
+    {t:'근처 이웃 어른의 보살핌을 받는다',sub:'입적은 아니고 양육자가 정해진다',fn:()=>{
+      const by=v107kin(P,'elder');P.adopt={by,year:P.year,why:'orphan'};
+      addLog(by.name+'의 보살핌을 받으며 자라게 되었다.');fx({wit:1});
+      return v7RN(`근처의 어른 ${by.name}이(가) 아이를 맡겠다고 나섰다. 피를 나눈 사이는 아니었으나 문 앞에 서 있던 아이를 내치지는 않았다.`,'m_orphan');}},
+    {t:'혼자서 버텨 본다',sub:'누구의 손에도 맡겨지지 않는다',fn:()=>{
+      fx({hp:-3,wit:2});addLog('전란 뒤 혼자 버티며 살아남았다.');
+      return v7RN('{me}은(는) 따라가지 않겠다고 고개를 저었다. 군인은 먹을 것을 놓고 떠났고, 아이는 폐허 속에서 하루하루를 스스로 버텨 냈다.');}}
+  ],'가문');
+},{once:true});
+
+/* ---------- 4·5) 플레이어가 아이를 들이는 경로 ---------- */
+const v107adOk=P=>P.status==='free'&&!P.dead&&!P.gest&&P.age>=28&&P.age<=60&&P.wealth>=8&&(P.flags.v107_n||0)<2
+  &&P.kids.filter(k=>k.alive&&!k.adoptive).length<6&&!P.kids.some(k=>k.alive&&k.adoptive);
+/* 전란 뒤(1~3년 전, v37 과 같은 기준)나 흉년 직후에 갈 곳 없는 아이가 늘어난다는 맥락에서만 */
+const v107lean=P=>(typeof v37Recent==='function'&&v37Recent(P))||(typeof P.flags.famine_year==='number'&&P.flags.famine_year>=P.year-2);
+v9ask('v107_asks',0.35,P=>v107adOk(P)&&v107lean(P),P=>{
+  const C=cultureOf(P),female=chance(.5),age=ri(7,13),nm=nameFor(C,female);
+  P.flags.v107_n=(P.flags.v107_n||0)+1;
+  const reg=eff=>()=>{
+    const k=v36AddAdoptee(P,{name:nm,female,age,from:'스스로 찾아온 아이',bio:{father:'',mother:'',fate:'부모를 잃었다고 한다'},bond:50,why:'asked'});
+    fx(eff);addLog(`${nm}을(를) ${female?'양녀':'양자'}로 거두었다.`);
+    return `{me}은(는) 스스로 찾아온 ${age}세 ${female?'소녀':'소년'} ${nm}을(를) ${female?'양녀':'양자'}로 거두었다. 아이는 부모를 잃었다고만 말했고, 그 밖의 일은 아직 입에 올리지 않았다. 말해 준 것 말고는 알려진 사실이 없어 기록에는 그것만 남겼다.`;};
+  return v7sc('입양을 청하는 아이',`해 질 무렵, 낯선 ${female?'소녀':'소년'}가 {me}의 ${v107home(P)} 앞에 서 있었다. 이름은 ${nm}, ${age}세쯤 되어 보였다. 부모를 잃고 갈 곳이 없다며 거두어 달라고 고개를 숙였다. 아이의 말 말고는 확인할 길이 없다.`,[
+    {t:'아이를 양자로 거둔다',sub:'가족이 늘고 살림이 조금 든다',fn:reg({wealth:-3,fame:1})},
+    {t:'먹이고 재워 보낸다',sub:'입양은 하지 않고 며칠을 돌본다',fn:()=>{fx({wealth:-1,fame:1});return '{me}은(는) 아이를 며칠 먹이고 재운 뒤, 사정을 아는 이웃에게 부탁해 보냈다. 거두지는 못했으나 문전박대는 하지 않았다.';}},
+    {t:'돌려보낸다',sub:'아이는 다시 길을 떠난다',fn:()=>{fx({wit:1});return '{me}은(는) 거둘 형편이 못 된다고 말했다. 아이는 고개를 숙이고 어둠 속으로 사라졌다.';}}
+  ],'가문');
+},{cool:10});
+
+const v107war=P=>{const c=P.flags.campaigned_recent;return (typeof c==='number'&&c>=P.year-1&&c<=P.year)||(typeof v37Recent==='function'&&v37Recent(P));};
+v9ask('v107_captive',0.5,P=>v107adOk(P)&&(P.rank>=3||P.job==='soldier')&&v107war(P),P=>{
+  const C=cultureOf(P),female=chance(.5),age=ri(4,11),nm=nameFor(C,female);
+  P.flags.v107_n=(P.flags.v107_n||0)+1;
+  const reg=eff=>()=>{
+    const k=v36AddAdoptee(P,{name:nm,female,age,from:'전쟁 포로로 끌려온 아이',bio:{father:'',mother:'',fate:'전쟁 중에 포로가 되었다고 한다'},bond:50,why:'captive'});
+    fx(eff);addLog(`포로의 신분이던 ${nm}을(를) 풀어 주고 ${female?'양녀':'양자'}로 들였다.`);
+    return `{me}은(는) 먼저 ${nm}을(를) 노예 신분에서 풀어 준 다음, 자유민으로 ${female?'양녀':'양자'}에 입적시켰다. 아이는 전쟁 중에 포로가 되었다는 것 말고는 자신의 일을 거의 말하지 못했다. 알려진 것이 없어 기록에도 그것만 남겼다.`;};
+  return v7sc('전리품 속의 아이',`원정에서 돌아온 뒤 포로와 전리품을 가르는 자리에서 ${age}세쯤 된 ${female?'소녀':'소년'}가 {me}의 눈에 띄었다. 이름은 ${nm}. 어른들 틈에서 노예로 팔려 갈 몫으로 세워져 있었다. 아이에게서 부모의 소식을 들은 사람은 없다.`,[
+    {t:'아이를 풀어 주고 양자로 들인다',sub:'노예 신분이 아니라 자유민 입양아가 된다',fn:reg({wealth:-4,fame:1})},
+    {t:'노예가 될 몫에서 빼 주고 이웃에게 맡긴다',sub:'입양은 하지 않는다',fn:()=>{fx({wealth:-2,fame:2});return '{me}은(는) 아이를 몫에서 빼 이웃에게 부탁해 맡겼다. 거두지는 못했으나 아이는 매매의 줄에서 벗어났다.';}},
+    {t:'관례대로 둔다',sub:'아이는 다른 이의 몫이 된다',fn:()=>{fx({wit:1});return '{me}은(는) 관례를 거스르지 않았다. 아이는 다른 이의 몫으로 끌려갔다.';}}
+  ],'가문');
+},{cool:8});
+
+/* ---------- v99 입양아의 물음: 새 유형의 '알고 있는 사실' (저장된 것만) ---------- */
+{
+  const o=v99know;
+  v99know=function(r,nm){
+    if(r.why==='asked'){
+      const names=r.fa&&r.mo?`친부모 ${r.fa}과(와) ${r.mo}의 이름`:(r.fa||r.mo)?`친부모 ${r.fa||r.mo}의 이름`:'';
+      const ft=r.fate.replace(/고 한다$/,'');
+      const pc=[];if(names)pc.push(names);if(ft)pc.push(`${ft}는 아이 자신의 말`);
+      return `{me}이(가) 아는 것은 ${pc.join(', ')}뿐이며, 친부모의 이름과 고향은 듣지 못했다.`;
+    }
+    if(r.why==='captive'){
+      const ft=r.fate.replace(/고 한다$/,'');
+      return `{me}이(가) 아는 것은 ${ft?ft+'는 사실':'아이가 포로로 들어왔다는 사실'}뿐이며, 친부모와 고향의 일은 확인하지 못했다.`;
+    }
+    return o.apply(this,arguments);
+  };
+}
+
+/* ---------- 6) 플레이어 본인의 출신 되돌아보기(입적·양육된 경우) ---------- */
+const V107_WHYTX={kin:'대를 이을 아이가 없던 친척 집안에서 들였다는 사정',patron:'아이를 눈여겨본 유력한 집안에서 들였다는 사정',care:'키워 준 양육자가 입적시켰다는 사정',hardship:'살림이 어려운 해에 부모가 맡겼다는 사정',war:'전란 뒤 군인 집안이 거두었다는 사정'};
+function v107selfFacts(P){
+  const a=P.flags.adoptedBy,g=P.adopt;
+  const fa=a&&a.bio&&a.bio.father||'',mo=a&&a.bio&&a.bio.mother||'';
+  const nm=fa&&mo?`친부모 ${fa}과(와) ${mo}의 이름`:(fa||mo)?`친부모 ${fa||mo}의 이름`:'';
+  let why='';
+  if(a&&a.by&&a.by.name)why=V107_WHYTX[a.why]||'';
+  else if(g&&g.by&&g.by.name)why=g.why==='hardship'?'살림이 어려운 해에 부모가 맡겼다는 사정':(g.why==='orphan'?'부모를 모두 잃고 거두어졌다는 사정':'');
+  const who=(a&&a.by&&a.by.name)||(g&&g.by&&g.by.name)||'';
+  if(!who)return null;
+  return {who,nm,why};
+}
+v9ask('v107_self',0.3,P=>P.status==='free'&&!P.dead&&P.age>=14&&P.age<=40&&!P.flags.v107_self&&!!v107selfFacts(P),P=>{
+  P.flags.v107_self=1;
+  const f=v107selfFacts(P);
+  const known=[f.nm,f.why].filter(Boolean).join(', ');
+  const text=`{me}은(는) 문득 자신이 어떻게 이 ${v107home(P)}에서 자라게 되었는지 궁금해졌다. ${f.who}에게 물으면 알려진 이야기를 들을 수 있을 것이다.${known?` 기록에 남은 것은 ${known}뿐이다.`:' 기록에 남은 것은 거의 없다.'}`;
+  return v7sc('나의 출신을 묻다',text,[
+    {t:'있는 그대로 듣고 마음에 새긴다',sub:'아는 것과 모르는 것을 구분해 둔다',fn:()=>{fx({wit:1});addLog('자신의 출신에 대해 알려진 것을 들었다.');
+      return `{me}이(가) 묻자 ${f.who}은(는) 아는 대로 말해 주었다. ${known?known+'이(가) 전부였고, 그 밖의 일은 아무도 확실히 알지 못했다.':'알려진 것이 거의 없다는 말이었다.'} {me}은(는) 모르는 것은 모르는 대로 두기로 했다.`;}},
+    {t:'더 알아보려 사람을 보낸다',sub:'확실한 것이 나올지는 알 수 없다',fn:()=>{fx({wealth:-1,wit:1});addLog('자신의 출신을 알아보려 했다.');
+      return '{me}은(는) 사람을 보내 소식을 알아보게 했다. 돌아온 답은 기록에 남은 것 이상이 아니었다. 확인되지 않은 일을 지어내어 믿지는 않기로 했다.';}},
+    {t:'묻지 않고 지금의 삶을 이어 간다',fn:()=>{return '{me}은(는) 더 묻지 않기로 했다. 지금 있는 자리가 자신의 자리라고 생각했다.';}}
+  ],'가문');
+},{once:true});
+
+/* ---------- v98 결말 회고: 새 유형 기록을 문장으로 더한다(기존 유형 문장은 그대로) ---------- */
+{
+  const o=v98Adopt;
+  v98Adopt=function(P){
+    let s=o.apply(this,arguments)||'';
+    const f=P.flags||{},a=f.adoptedBy,g=P.adopt;
+    const bornY=typeof P.born==='number'?P.born:null;
+    const ageTx=(y,ageAt)=>typeof ageAt==='number'?(ageAt===0?'갓난아이 때':ageAt+'살 때'):'';
+    if(g&&g.why==='hardship'&&g.by&&g.by.name){ /* 원 함수는 '부모를 모두 잃고'로 쓰므로 새 사정으로 바꾼다 */
+      const gAge=(typeof g.year==='number'&&bornY!==null)?g.year-bornY:null;
+      s=`${gAge!==null&&gAge>=1?gAge+'살 무렵 ':''}집안이 어려워 ${g.by.rel==='kin'?'친척':'이웃의 어른'} ${g.by.name}의 집에 맡겨져 자랐다.`;
+    }
+    if(a&&a.by&&a.by.name&&typeof a.house==='string'&&a.house&&(a.why==='hardship'||a.why==='war')){
+      const age=ageTx(a.y,a.ageAt);
+      s=`${age?age+' ':''}${a.why==='hardship'?'집안이 어려워':'전란 뒤'} ${a.house}의 양자로 입적되었고, 친부모의 이름과 본래 출신은 그대로 남았다.`;
+    }
+    if(f.v107_sold&&typeof f.v107_sold.y==='number'){
+      const ag=bornY!==null?f.v107_sold.y-bornY:null;
+      const t=`${ag!==null&&ag>=1?ag+'살 무렵 ':''}집안이 어려워 부모의 손에서 남의 집으로 넘겨져 어린 나이에 노예가 되었다.`;
+      s=s?t+' '+s:t;
+    }
+    const ad=(P.kids||[]).filter(k=>k&&k.adoptive&&(k.adoptive.why==='asked'||k.adoptive.why==='captive')&&k.name).pop();
+    if(ad){
+      const term=ad.female?'양녀':'양자';
+      const t=ad.adoptive.why==='asked'?`스스로 찾아온 아이 ${ad.name}을(를) ${term}로 거두어 키웠다.`:`전쟁 포로로 끌려온 아이 ${ad.name}을(를) 노예 신분에서 풀어 주고 ${term}로 들였다.`;
+      s=s?s+' '+t:t;
+    }
+    return s;
+  };
+}
+/* ===== v108: 재혼 이후의 가족과 형제 갈등 (3단계) — 새 모듈. 기존 v76 재혼·008/020 형제 사건·「형제의 부탁」(c_sib_help)의 코드·확률·문구는 바꾸지 않는다 =====
+   데이터: v106 의 형제 관계 구분(rel: 'agnate' 이복 / 'uterine' 이부 / 'step' 의붓)을 쓴다. 새 저장 필드는 없다(P.sibs 항목과 P.done 표지만).
+   상속·혼인 구분
+     · 아버지의 유산·후계를 다투는 대상 = 친형제 + 이복(agnate). 이부·의붓은 제외(sibHeirKin).
+     · 어머니의 유품을 다투는 대상 = 친형제 + 이부(uterine). 이복·의붓은 제외(v108heirMo).
+     · 의붓형제는 어느 쪽 유산에도 들지 않는다. 혼인 후보 선정은 형제 기록을 읽지 않는다(013 mkCand).
+   새 사건(모두 선택 장면, 결과는 적대로만 끝나지 않는다: 화해·중재·거리 두기·양보가 모두 있다)
+     v108_step_kids  「새 가족의 아이들」   재혼 상대가 이전 혼인에서 데려온 아이들(1~2명)이 의붓형제(rel:'step')로 들어온다. 재혼(state married) 1~8년 뒤, 한 번.
+     v108_step_life  「한 지붕의 의붓형제」 의붓형제와의 관계(사이에 따라 어색함 또는 가까움)를 다룬다. 의붓형제가 있을 때 한 번.
+     v108_favor      「부모의 편애」        부모가 형제 한 사람(또는 플레이어)을 더 아낀다. 한 번.
+     v108_half_order 「배다른 형제의 자리」 이복·이부 형제 사이의 서열·자리. 기존 「서열을 둘러싼 갈등」(half_rival: 서열 3 이상·이복)과 겹치지 않게 rank 3 이상의 이복은 제외.
+     v108_mother_estate 「어머니의 유품」   어머니가 세상을 떠난 뒤 3년 안에, 유품과 몫을 두고 형제와 이야기한다(친형제·이부만).
+     v108_mediate    「중재를 청하다」      두 형제가 다투다 플레이어에게 중재를 청한다. 중재/한쪽 편들기/거리 두기.
+   「형제의 부탁」(c_sib_help: 돈·도움 요청)과는 요청의 내용이 다르다: 여기서는 형제들 사이의 갈등이 소재다. */
+const v108sibs=(P,fn)=>(P.sibs||[]).filter(s=>sibReach(s)&&!s.hidden&&(!fn||fn(s)));
+const v108heirMo=s=>!!s&&s.rel!=='agnate'&&!s.half&&s.rel!=='step'; /* 어머니의 자녀: 친형제·이부 */
+const v108free=P=>P.status==='free'&&!P.dead&&!P.gest;
+const v108bond=(s,d)=>{s.bond=clamp((typeof s.bond==='number'?s.bond:50)+d);};
+const v108steps=P=>v108sibs(P,s=>s.rel==='step');
+
+/* ---------- 1) 새 가족의 아이들 ---------- */
+v9ask('v108_step_kids',2.0,P=>{
+  if(typeof prBase!=='function'||!prBase(P))return false;
+  const rm=P.flags.pRem;
+  if(!rm||rm.state!=='married'||!P.stepPar||!P.stepPar.alive)return false;
+  const d=P.year-rm.y;
+  return d>=1&&d<=8&&P.age>=8&&P.age<=24&&!P.done.v108_step_kids&&!(P.sibs||[]).some(s=>s.rel==='step')&&(P.sibs||[]).filter(s=>s.alive).length<6;
+},P=>{
+  P.done.v108_step_kids=1;
+  const st=P.stepPar,n=chance(.35)?2:1;
+  const L=[];for(let i=0;i<n;i++){const f=chance(.5);const age=Math.max(2,Math.min(18,P.age+ri(-6,5)));L.push(v106addStepSib(P,{female:f,age,older:age>P.age}));}
+  const who=L.map(s=>`${sibWord(s)} ${s.name}(${s.age}세)`).join(', ');
+  addLog(`${st.name}이(가) 데려온 아이들이 한집 식구가 되었다.`);
+  return v7sc('새 가족의 아이들',`${st.name}은(는) 이전 혼인에서 얻은 아이를 두고 있었고, 그 아이들이 이 집으로 들어왔다. ${who}. 피는 섞이지 않았으나 이제 한 지붕 아래서 지낸다.`,[
+    {t:'먼저 다가가 같이 놀고 이야기를 나눈다',sub:'사이가 가까워진다',fn:()=>{L.forEach(s=>{s.bond=60;});P.flags.stepBond=Math.min(100,(P.flags.stepBond||50)+6);fx({wit:1});return `${P.name}이(가) 먼저 말을 건네자 아이들의 굳은 얼굴이 조금 풀렸다. 서로 이름을 외우고, 잔일을 나누는 것부터 시작했다.`;}},
+    {t:'예의만 지키며 지켜본다',fn:()=>{L.forEach(s=>{s.bond=45;});return `${P.name}은(는) 인사와 도리는 갖추었으나 더 다가가지는 않았다. 아이들도 눈치를 보며 한동안 말이 없었다.`;}},
+    {t:'몫이 나뉠까 경계한다',sub:'속이 복잡하다',fn:()=>{L.forEach(s=>{s.bond=35;});P.flags.stepBond=Math.max(0,(P.flags.stepBond||50)-5);fx({hp:-1});return '식구가 느는 만큼 가축과 잠자리의 몫이 줄어들 것이 마음에 걸렸다. 입 밖에 내지는 않았지만 표정에 드러났다.';}}
+  ],'가족');
+},{cool:6});
+
+/* ---------- 2) 한 지붕의 의붓형제 ---------- */
+v9ask('v108_step_life',1.2,P=>v108free(P)&&P.age>=10&&P.age<=40&&!P.done.v108_step_life&&v108steps(P).length>0&&!!P.stepPar&&P.stepPar.alive,P=>{
+  P.done.v108_step_life=1;
+  const s=R(v108steps(P)),w=sibWord(s),warm=(s.bond||45)>=55;
+  const text=warm?`${w} ${s.name}은(는) 어느새 집안일을 거드는 한 식구가 되었다. 오늘은 함께 말을 타러 가자고 먼저 청해 왔다.`:`${w} ${s.name}과(와)는 아직 서먹하다. 가축 몫과 잠자리를 두고 사소한 말다툼이 오갔고, 어른들은 두 아이 사이에서 눈치를 보았다.`;
+  const sc2=v7sc('한 지붕의 의붓형제',text,warm?[
+    {t:'기꺼이 함께 나선다',sub:'정이 깊어진다',fn:()=>{v108bond(s,12);P.flags.stepBond=Math.min(100,(P.flags.stepBond||50)+5);fx({hp:1,ride:1});return `${P.name}은(는) ${s.name}과(와) 나란히 말을 달렸다. 피는 섞이지 않았으나 한 식구라는 느낌이 들었다.`;}},
+    {t:'오늘은 바쁘다며 다음으로 미룬다',fn:()=>{v108bond(s,-2);return `${P.name}은(는) 다음에 가자고 했다. ${s.name}은(는) 고개를 끄덕였지만 조금 아쉬운 얼굴이었다.`;}}
+  ]:[
+    {t:'먼저 사과하고 몫을 나눈다',sub:'어색함이 풀릴 수 있다',fn:()=>{if(v7roll(.55)){v108bond(s,14);P.flags.stepBond=Math.min(100,(P.flags.stepBond||50)+6);fx({wealth:-1,wit:1});return `${P.name}이(가) 먼저 한 발 물러서자 ${s.name}도 말투를 누그러뜨렸다. 서로의 처지를 조금 알게 되었다.`;}v108bond(s,3);return `${P.name}이(가) 몫을 나누었지만 ${s.name}은(는) 선뜻 받지 않았다. 시간이 더 필요해 보였다.`;}},
+    {t:'친자식이 아니라 구분을 짓는다',sub:'사이가 틀어질 수 있다',fn:()=>{v108bond(s,-12);P.flags.stepBond=Math.max(0,(P.flags.stepBond||50)-6);return `${P.name}은(는) 자기 몫을 분명히 했다. ${s.name}은(는) 입을 다물었고, 두 사람은 한동안 서로를 피했다.`;}},
+    {t:'어른에게 맡기고 거리를 둔다',fn:()=>{v108bond(s,-1);return `${P.name}은(는) 어른들이 정리하도록 두었다. 다툼은 흐지부지 가라앉았으나 두 사람 사이는 그대로였다.`;}}
+  ],'가족');
+  sc2.kin=s;return sc2;
+},{cool:6});
+
+/* ---------- 3) 부모의 편애 ---------- */
+/* 편애가 자라나는 맥락(승인된 조정): 형제와 나이 차가 크거나 / 사이가 이미 좋지 않거나 / 부모 한쪽만 살아 있거나 / 이복·이부·의붓 등 섞인 가정. 하나만 맞아도 된다 */
+const v108parAlive=q=>!!q&&q.alive&&!q.lost&&q.apart!=='raid';
+const v108favCtx=(P,s)=>{
+  if(!s||s.age<6)return false;
+  const gap=Math.abs(s.age-P.age)>=V108_FAV_GAP;
+  const bad=typeof s.bond==='number'&&s.bond<45;
+  const one=(v108parAlive(P.father)?1:0)+(v108parAlive(P.mother)?1:0)===1;
+  const mixed=s.rel==='step'||s.rel==='agnate'||s.rel==='uterine'||!!s.half||!!(P.flags&&P.flags.pRem&&P.flags.pRem.state==='married');
+  return gap||bad||one||mixed;
+};
+const V108_FAV_GAP=8;
+v9ask('v108_favor',0.35,P=>{
+  if(!v108free(P)||P.age<8||P.age>35||P.done.v108_favor)return false;
+  const par=[P.father,P.mother].some(q=>q&&q.alive&&!q.lost&&q.apart!=='raid');
+  return par&&v108sibs(P,s=>v108favCtx(P,s)).length>0;
+},P=>{
+  P.done.v108_favor=1;
+  const s=R(v108sibs(P,s=>v108favCtx(P,s))),w=sibWord(s);
+  const par=[P.father,P.mother].filter(q=>q&&q.alive&&!q.lost&&q.apart!=='raid');
+  const pq=R(par),pl=pq===P.father?'아버지':'어머니';
+  const sibFav=chance(.5);
+  const sc2=sibFav?v7sc('부모의 편애',`${pl} ${pq.name}은(는) 요즘 ${w} ${s.name}만 감싸는 듯하다. 같은 잘못에도 ${s.name}은(는) 웃어넘기고 {me}은(는) 꾸중을 듣는다. 몫을 나눌 때도 좋은 쪽은 늘 ${s.name}의 것이다.`,[
+    {t:'참고 지켜본다',fn:()=>{fx({wit:1,hp:-1});return `{me}은(는) 내색하지 않고 일을 해 나갔다. 속은 쓰렸으나 집안은 조용했다.`;}},
+    {t:`${pl}께 서운함을 말씀드린다`,sub:'관계가 달라질 수 있다',fn:()=>{if(v7roll(.5+(P.sk.wit||0)/400)){fx({wit:1});return `${pl}은(는) 말없이 듣다가 이후 조금씩 몫을 고루 나누려 애썼다.`;}v108bond(s,-4);return `${pl}은(는) 어린 것이 못 쓰는 소리를 한다며 역정을 냈다. ${s.name}을(를) 대하는 마음도 조금 달라졌다.`;}},
+    {t:`${s.name}에게 직접 이야기해 본다`,sub:'형제 사이가 가까워질 수도 있다',fn:()=>{if(v7roll(.55)){v108bond(s,12);return `${s.name}도 자신이 편애받는 것을 알고 있었다. 둘은 ${pl}의 눈을 피해 서로 몫을 나누기로 했다.`;}v108bond(s,-6);return `${s.name}은(는) 모르는 일이라며 외면했다. 서먹함만 남았다.`;}}
+  ],'가족')
+  :v7sc('부모의 편애',`${pl} ${pq.name}은(는) 요즘 {me}을(를) 유난히 내세운다. 집안 일이든 칭찬이든 {me}의 몫이 먼저다. 곁에서 ${w} ${s.name}의 표정이 어두워지고 있다.`,[
+    {t:`${s.name}의 몫을 챙기고 말을 건넨다`,sub:'형제 사이가 가까워진다',fn:()=>{v108bond(s,10);fx({fame:1,wit:1});return `{me}은(는) 자기 몫 일부를 ${s.name}에게 건넸다. ${s.name}은(는) 놀라면서도 고마운 눈치였다.`;}},
+    {t:'모르는 척 받아들인다',fn:()=>{v108bond(s,-8);return `{me}은(는) 칭찬과 몫을 그대로 받았다. ${s.name}은(는) 말이 줄었고 둘 사이에 찬 기운이 돌았다.`;}},
+    {t:`${pl}께 형제도 아껴 달라고 청한다`,fn:()=>{if(v7roll(.5)){v108bond(s,8);fx({wit:1});return `${pl}은(는) 한참 생각하다 고개를 끄덕였다. 이후 두 아이를 대하는 태도가 조금 고르게 되었다.`;}v108bond(s,-2);return `${pl}은(는) 그저 웃어넘겼다. 달라진 것은 없었다.`;}}
+  ],'가족');
+  sc2.kin=s;return sc2;
+},{cool:8});
+
+/* ---------- 4) 배다른 형제의 자리 (이복·이부) ---------- */
+v9ask('v108_half_order',0.7,P=>{
+  if(!v108free(P)||P.age<10||P.done.v108_half_order)return false;
+  return v108sibs(P,s=>(s.rel==='agnate'||s.rel==='uterine'||s.half)&&s.age>=6&&!(P.rank>=3&&s.half&&s.rel!=='uterine')).length>0;
+},P=>{
+  P.done.v108_half_order=1;
+  const s=R(v108sibs(P,s=>(s.rel==='agnate'||s.rel==='uterine'||s.half)&&s.age>=6&&!(P.rank>=3&&s.half&&s.rel!=='uterine'))),w=sibWord(s);
+  const uter=s.rel==='uterine';
+  const tx=uter?`${w} ${s.name}은(는) 어머니가 다른 남편과 낳은 아이다. 어른들이 일을 시킬 때 누가 위인지 가늠하지 못해 두 사람 사이에서 말이 엇갈린다. 새 식구와 옛 식구가 앉는 자리를 두고도 수군거림이 있다.`
+             :`${w} ${s.name}은(는) 아버지가 다른 부인에게서 얻은 아이다. 식구들이 모이면 누가 윗자리에 앉는지, 누구 몫이 먼저인지를 두고 말이 오간다.`;
+  const sc2=v7sc('배다른 형제의 자리',tx,[
+    {t:'나이와 도리대로 서로를 대한다',sub:'정해진 차례를 존중한다',fn:()=>{v108bond(s,9);P.harmony=clamp((P.harmony||50)+3);fx({wit:1});return `${P.name}은(는) 위아래를 분명히 하되 서로 도리를 다하자고 했다. ${s.name}은(는) 그것이 마음에 든다고 했다.`;}},
+    {t:'본가 쪽과 친가 쪽을 가려 자리를 구분한다',sub:'사이가 틀어질 수 있다',fn:()=>{v108bond(s,-10);fx({fame:1});return `${P.name}은(는) 자기 쪽 몫과 자리를 분명히 했다. ${s.name}은(는) 말없이 물러났으나 그 뒤로 말수가 줄었다.`;}},
+    {t:'어른들이 정하도록 맡기고 지켜본다',fn:()=>{v108bond(s,0);return `${P.name}은(는) 나서지 않았다. 어른들이 한참 이야기를 나눈 끝에 자리가 정해졌고, 큰 다툼 없이 넘어갔다.`;}}
+  ],'가문');
+  sc2.kin=s;return sc2;
+},{cool:8});
+
+/* ---------- 5) 어머니의 유품 ---------- */
+v9ask('v108_mother_estate',1.0,P=>{
+  if(!v108free(P)||P.age<14||P.done.v108_mother_estate)return false;
+  const m=P.mother;if(!m||m.alive!==false||m.apart==='raid'||typeof m.diedYear!=='number')return false;
+  if(P.year-m.diedYear>3||P.year<m.diedYear)return false;
+  return v108sibs(P,s=>v108heirMo(s)&&s.age>=10).length>0;
+},P=>{
+  P.done.v108_mother_estate=1;
+  const s=R(v108sibs(P,s=>v108heirMo(s)&&s.age>=10)),w=sibWord(s);
+  const sc2=v7sc('어머니의 유품',`어머니 ${P.mother.name}의 장례가 끝나자 ${w} ${s.name}이(가) 어머니의 유품과 몫을 어떻게 나눌지 이야기를 꺼냈다. 값나가는 것은 많지 않았지만, 어머니가 쓰던 물건마다 서로 갖고 싶은 사연이 있었다.`,[
+    {t:'제비를 뽑듯 공평하게 나눈다',fn:()=>{v108bond(s,5);fx({wit:1});return '서로 하나씩 번갈아 고르기로 했다. 불만이 없지는 않았으나 큰 다툼 없이 정리되었다.';}},
+    {t:'기꺼이 양보하고 어머니의 물건 한 가지만 간직한다',sub:'재산은 줄고 형제 사이는 가까워진다',fn:()=>{v108bond(s,16);P.harmony=clamp((P.harmony||50)+4);fx({wealth:-3,fame:2});return `${s.name}은(는) 눈시울이 붉어졌다. 어머니가 아끼던 것 하나만 ${P.name}의 곁에 남았다.`;}},
+    {t:'내 몫을 분명히 요구한다',sub:'형제 사이가 틀어질 수 있다',fn:()=>{if(v7roll(.5)){v108bond(s,-10);fx({wealth:3});return `${P.name}은(는) 자기 몫을 더 가져왔다. ${s.name}은(는) 말없이 돌아앉았다.`;}v108bond(s,-14);fx({fame:-2});return `${s.name}이(가) 맞서면서 이웃까지 말이 번졌다. 몫은 얻지 못했고 이야기만 남았다.`;}}
+  ],'가문');
+  sc2.kin=s;return sc2;
+},{cool:6});
+
+/* ---------- 6) 중재를 청하다 ---------- */
+v9ask('v108_mediate',0.6,P=>v108free(P)&&P.age>=16&&P.age<=60&&v108sibs(P,s=>s.age>=8).length>=2,P=>{
+  const L=v108sibs(P,s=>s.age>=8);
+  const a=R(L),b=R(L.filter(x=>x!==a));
+  const topic=R(['가축 몫','목초지와 천막 자리','어른들이 남긴 물건','서로에게 한 말']);
+  const wa=sibWord(a),wb=sibWord(b);
+  const sc2=v7sc('중재를 청하다',`${wa} ${a.name}과(와) ${wb} ${b.name}이(가) ${topic}을(를) 두고 말다툼을 벌이다 {me}을(를) 찾아왔다. 서로 자기 말이 옳다며, {me}이(가) 가려 주기를 청한다.`,[
+    {t:'두 사람의 이야기를 차례로 듣고 중재한다',sub:'화해할 수도, 어느 쪽도 만족하지 못할 수도 있다',fn:()=>{
+      if(v7roll(.5+(P.sk.wit||0)/300)){v108bond(a,6);v108bond(b,6);fx({wit:2,fame:2});return `${P.name}이(가) 양쪽 사정을 끝까지 듣고 몫을 나누어 주자 두 사람은 고개를 끄덕였다. 앙금이 완전히 가신 것은 아니었으나 서로 말을 섞을 만큼은 풀렸다.`;}
+      v108bond(a,-3);v108bond(b,-3);fx({wit:1});return '양쪽 이야기를 모두 들었지만 어느 쪽도 흡족해하지 않았다. 중재는 한 번으로 끝나지 않을 듯했다.';}},
+    {t:`${a.name}의 편을 든다`,sub:`${b.name}과(와) 멀어질 수 있다`,fn:()=>{v108bond(a,10);v108bond(b,-12);fx({fame:-1});return `${P.name}이(가) ${a.name}의 말이 옳다고 하자 ${b.name}은(는) 얼굴을 굳히고 돌아갔다.`;}},
+    {t:'나서지 않고 두 사람이 풀도록 둔다',sub:'거리를 둔다',fn:()=>{v108bond(a,-2);v108bond(b,-2);fx({wit:1});
+      if(chance(.3))return '두 사람은 한동안 서로를 피하다 스스로 자리를 마련해 화해했다. 이야기는 흐지부지 가라앉았다.';
+      return '두 사람은 서운한 얼굴로 돌아갔다. 다툼이 어떻게 되었는지는 한참 뒤에야 들렸다.';}}
+  ],'형제');
+  sc2.kin=a;return sc2;
+},{cool:10});
+/* ===== v109: 전쟁 공적·후원자·인연 기록 (4단계) — 새 모듈. 기존 office.rec·allies·goldenTie·v35·v98 의 코드·확률·문구는 바꾸지 않는다 =====
+   데이터(새 저장 필드 없음 — 기존 P.flags 안에 둔다. 옛 저장본에는 없어도 모든 함수가 빈 값으로 읽는다)
+     P.flags.merit   = [{y,kind,w,note,pid}]   공적 기록. kind: battle 전공 / spoils 전리품 / supply 군량·말·물자 / help 전쟁 협력 / campaign 종군 / keshig 케식 / trust 칸·유력자의 신임
+                                                  w: 중요도 1~3. pid: 그 공을 기억하는 후원자 id(있을 때).
+     P.flags.patrons = [{id,role,y,w,by,st,end,fall,heir,loyal,told,n}]
+                                                  role: 천호장·만호장·칸 같은 일반 직함(개인 이름은 쓰지 않는다) / y: 인연이 생긴 해 / w: 영향력 1~3
+                                                  st: alive 살아 있음 / dead 세상을 떠남 / fallen 정치적으로 몰락 / end·fall: 미리 정해 둔 사망·몰락 해(생성 때 한 번만 난수)
+                                                  heir: 장례에 가 후계자와 인연을 이었음 / loyal: 몰락한 뒤에도 곁에 남음 / told: 후속 장면을 이미 봄 / n: 그가 기억하는 공의 수
+   원칙: 후원자가 죽거나 몰락해도 공적(merit)과 인연 기록은 지워지지 않는다. 현재의 영향력(v109power)만 줄어든다.
+   기록 방식: 기존 사건의 코드는 건드리지 않고 ① fx 래퍼(전쟁 중 큰 명성·재물 획득을 공적으로 기록) ② yearHook 래퍼(케식·종군·관직·황금씨족 혼인을 한 번씩 기록)로 읽는다.
+   새 사건: v109_noticed 「천호장의 눈에 들다」 / v109_supply 「군에 말과 군량을 대다」 / v109_pat_call 「후원자의 부름」 / v109_pat_off 「후원자의 천거」 / v109_khan 「칸의 부름」 / v109_pat_end 「후원자의 부재」.
+   대상은 몽골 제국(초원) 출신 남성 중심이다. 정복지·여성의 후원 관계는 이 단계에서 다루지 않는다(근거 없이 일반화하지 않음).
+   [정리 v109b] ① 공적(fx 래퍼): 전쟁 장면(태그 원정·전쟁·전장·씨족 전쟁의 선택 장면)에서 실제로 치른 행동만 전공·전리품으로 기록한다. 관직·혼담·축제·상단·정치·케식 선발·승진(focus) 보상은 기록하지 않는다.
+   ② 종군(campaign)은 별도 이력으로 남기되 점수에는 최대 2점(한 번 0.5)까지만 들어간다. ③ 관직 추천자는 후원자(patrons)로 만들지 않고 신임 기록(src 'office')으로만 남긴다 — 이미 저장된 by:'office' 후원자는 지우지 않고 점수·사건에서만 제외한다.
+   ④ 후원자 상태는 미리 정한 연도가 아니라 해마다 사건 위험(전쟁 중 군인 후원자, 정치적 몰락)으로 바뀐다(v:2). 직함 칸은 개인으로 죽거나 몰락하지 않는다(칸의 교체는 상태로 두지 않는다). 옛 기록(v 없음)은 그대로 읽는다.
+   ⑤ 같은 근원이 점수에 한 번만 들어간다: 관직(src office)·황금씨족 혼인(src royal)은 혼담 점수(v110pts)의 직접 가산으로만, 케식은 칸 후원자의 영향력으로만 센다. 기록 원천은 merit.src, 없으면 note 로 추정한다.
+   다음 단계용 인터페이스: v109score(P)(공적 점수) · v109power(P)(현재 후원 영향력) · v109legacy(P,gen)(자손에게 이어지는 정도, 세대가 멀수록 줄어듦). 자손 혼담은 5단계에서 읽는다. */
+const V109_REC={battle:'전장에서 세운 공',spoils:'전리품을 나눈 공',supply:'군량과 말을 댄 공',help:'전쟁에서 보탠 공',campaign:'원정에 종군한 일',keshig:'케식에 든 일',trust:'윗사람의 신임을 얻은 일'};
+const V109_KIND={battle:'전공',spoils:'전리품',supply:'군량·말·물자',help:'전쟁 협력',campaign:'종군',keshig:'케식',trust:'신임'};
+const v109F=P=>(P&&P.flags)||{};
+const v109M=P=>Array.isArray(v109F(P).merit)?P.flags.merit:[];
+const v109Pt=P=>Array.isArray(v109F(P).patrons)?P.flags.patrons:[];
+const v109real=p=>!!p&&p.by!=='office'; /* 관직 추천자는 실제 후원자가 아니다(옛 기록은 보존하되 제외) */
+const v109act=P=>v109Pt(P).filter(p=>v109real(p)&&p.st==='alive');
+const v109srcOf=m=>m.src||(m.kind==='keshig'?'keshig':(m.kind==='trust'?(/관직/.test(m.note||'')?'office':/황금씨족/.test(m.note||'')?'royal':/칸의 가까이/.test(m.note||'')?'keshig':''):''));
+function v109addMerit(P,kind,w,note,pid,yy,src){
+  const Y=(typeof yy==='number')?yy:P.year;
+  if(!P||!P.flags||!V109_KIND[kind])return null;
+  if(!Array.isArray(P.flags.merit))P.flags.merit=[];
+  const L=P.flags.merit;
+  const dup=L.find(m=>m.y===Y&&m.kind===kind);
+  if(dup){if(w>dup.w)dup.w=w;return dup;}
+  const m={y:Y,kind,w:Math.max(1,Math.min(3,w|0)),note:note||'',pid:pid||''};if(src)m.src=src;
+  L.push(m);
+  if(pid){const p=v109Pt(P).find(x=>x.id===pid);if(p)p.n=(p.n||0)+1;}
+  while(L.length>24){let i=0;for(let j=1;j<L.length;j++){if(L[j].w<L[i].w||(L[j].w===L[i].w&&L[j].y<L[i].y))i=j;}L.splice(i,1);}
+  return m;
+}
+/* 후원자의 수명·몰락 해는 생성 때 정하되, 난수 흐름을 건드리지 않도록 (생년·연도·직함·순번)으로 만든 고정 값에서 뽑는다 */
+function v109h(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}h^=h>>>13;h=Math.imul(h,1274126177);h^=h>>>16;return (h>>>0)/4294967296;}
+function v109addPatron(P,role,w,by,span){
+  if(!P||!P.flags)return null;
+  if(!Array.isArray(P.flags.patrons))P.flags.patrons=[];
+  const L=P.flags.patrons;
+  const id='p'+P.year+'_'+L.length;
+  const p={id,role,y:P.year,w:Math.max(1,Math.min(3,w|0)),by:by||'',st:'alive',end:0,fall:0,heir:0,loyal:0,told:0,n:0,v:2};
+  L.push(p);
+  if(L.length>8){const i=L.findIndex(x=>x.st!=='alive');L.splice(i>=0?i:0,1);}
+  return p;
+}
+/* ---- 읽기 도우미 ---- */
+function v109score(P){
+  let s=0,camp=0;
+  v109M(P).forEach(m=>{
+    const dec=((P.year-m.y)<=25)?1:.6;
+    if(m.kind==='campaign'){camp+=dec;return;}          /* 종군: 이력은 남기되 점수는 상한 */
+    const src=v109srcOf(m);
+    if(src==='office'||src==='royal'||src==='keshig')return; /* 다른 경로(직접 가산·후원자 영향력)로 한 번만 센다 */
+    s+=m.w*dec;
+  });
+  s+=Math.min(2,camp*.5);
+  return Math.round(s*10)/10;
+}
+function v109power(P){
+  let s=0;
+  v109Pt(P).forEach(p=>{
+    if(!v109real(p)||p.by==='royal')return;             /* royal 은 혼담 점수의 직접 가산(goldenTie)으로 센다 */
+    if(p.st==='alive')s+=p.w;
+    else if(p.role==='칸')s+=.5;                         /* 옛 기록의 칸: 교체로 읽는다 */
+    else if(p.st==='dead')s+=p.heir?1:.5;
+    else s+=p.loyal?1:0;
+  });
+  return Math.min(5,Math.round(s*10)/10);
+}
+function v109legacy(P,gen){ /* gen 1=자식, 2=손자 … 가까울수록 크다 */
+  const g=Math.max(1,gen|0||1),d=g===1?1:g===2?.5:.25;
+  return Math.round((v109score(P)*.5+v109power(P))*d*10)/10;
+}
+const v109top=(P,pid)=>{const L=v109M(P).filter(m=>!pid||m.pid===pid);const pool=L.length?L:v109M(P);return pool.slice().sort((a,b)=>b.w-a.w||b.y-a.y)[0]||null;};
+const v109mongol=P=>P&&isMg(P)&&!P.female&&P.status==='free'&&!P.dead&&!P.away&&!P.gest;
+const v109war=P=>(typeof warYear==='function'&&warYear(P.year));
+
+/* ---- 1) 기록: fx 래퍼 — 전쟁 장면에서 치른 행동의 큰 명성·재물 획득만 공적으로 남긴다(난수·효과 변화 없음) ---- */
+const V109_WARTAG=['원정','전쟁','전장','씨족 전쟁'];
+const V109_NOTWAR=['약탈의 유혹','정적의 모함','발주나 호수의 맹세','나담 축제','케식 선발','추천받은 관직'];
+const v109warScene=()=>{const S=(typeof G==='object'&&G)?G.scene:null;return !!S&&S.kind==='event'&&V109_WARTAG.indexOf(S.tag)>=0&&V109_NOTWAR.indexOf(S.title)<0;};
+{
+  const f0=fx;
+  fx=function(o){
+    const r=f0.apply(this,arguments);
+    try{
+      if(o&&typeof P==='object'&&P&&P.flags&&!P.dead&&P.status!=='slave'&&v109war(P)&&v109warScene()){
+        if(o.fame>=8)v109addMerit(P,'battle',o.fame>=14?3:2,'전장에서 이름을 알렸다',null,undefined,'war');
+        if(o.wealth>=12)v109addMerit(P,'spoils',o.wealth>=20?2:1,'전리품의 몫을 받았다',null,undefined,'war');
+      }
+    }catch(e){}
+    return r;
+  };
+}
+/* ---- 2) 기록: yearHook 래퍼 — 상태 갱신과 한 번씩만 기록되는 일 ---- */
+function v109tick(P){
+  if(!P||!P.flags||P.dead)return;
+  const f=P.flags;
+  v109Pt(P).forEach(p=>{
+    if(!p||p.st!=='alive'||p.by==='office'||p.role==='칸')return; /* 관직 추천자(참고 기록)·칸(교체는 개인의 죽음이 아님)은 상태를 바꾸지 않는다 */
+    if(p.v===2){
+      if(P.year-p.y<2)return;
+      const mil=/천호장|만호장|어른/.test(p.role),war=typeof warYear==='function'&&warYear(P.year);
+      if(chance(mil?(war?.05:.012):.008)){p.st='dead';p.end=P.year;}
+      else if(chance(.01)){p.st='fallen';p.fall=P.year;}
+    }else{ /* 옛 기록: 미리 정해 둔 해를 그대로 읽는다 */
+      if(p.fall&&P.year>=p.fall)p.st='fallen';
+      else if(p.end&&P.year>=p.end)p.st='dead';
+    }
+  });
+  if(f.keshig&&!f.v109_k){f.v109_k=P.year;
+    const kh=P.year>=1206?'칸':'부족의 수장';
+    const p=v109addPatron(P,kh,3,'keshig');
+    v109addMerit(P,'keshig',2,'케식에 들어갔다',p&&p.id,undefined,'keshig');
+    v109addMerit(P,'trust',2,kh+'의 가까이에서 신임을 얻었다',p&&p.id,undefined,'keshig');}
+  if(typeof f.campaigned_recent==='number'&&P.year-f.campaigned_recent<=1&&P.status!=='slave'&&(P.job==='soldier'||f.side||isMg(P))){v109addMerit(P,'campaign',1,'원정에 종군했다',null,f.campaigned_recent);}
+  if(f.office&&f.v109_o!==f.office.y){f.v109_o=f.office.y;
+    v109addMerit(P,'trust',2,'관직에 천거되었다',null,undefined,'office'); /* 추천은 신임 기록으로만 — 후원자를 만들지 않는다 */}
+  if(f.goldenTie&&!f.v109_g){f.v109_g=P.year;
+    const p=v109addPatron(P,'황금씨족의 집안',2,'royal');
+    v109addMerit(P,'trust',3,'황금씨족과 혼인으로 이어졌다',p&&p.id,undefined,'royal');}
+}
+{
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v109tick(P);}catch(e){}return r;};
+}
+
+/* ---- 3) 천호장의 눈에 들다 — 후원 관계가 생긴다 ---- */
+const v109canNotice=P=>v109mongol(P)&&P.age>=16&&P.age<=55&&P.year>=1190&&P.year<=1300&&P.fame>=10
+  &&(P.job==='soldier'||(P.flags.campaigned_recent&&P.year-P.flags.campaigned_recent<=3))&&v109act(P).length<2;
+v9ask('v109_noticed',0.5,v109canNotice,P=>{
+  const role=P.year<1206?'부족의 용맹한 어른':(P.fame>=40||P.rank>=4)?'만호장':'천호장';
+  const top=v109top(P);
+  const why=top?`${top.y}년 ${V109_KIND[top.kind]}의 일이 그의 귀에도 들어갔다.`:'싸움터에서 {me}이(가) 보인 모습이 그의 눈에 띄었다.';
+  return v7sc('윗사람의 눈에 들다',`${role}이(가) 군영에서 {me}을(를) 불러 이름을 물었다. ${why} 그는 앞으로 곁에 두고 쓰고 싶다고 했다. 줄을 서면 길이 열리지만, 그 사람의 운명과 얽히게 된다.`,[
+    {t:'충성을 다해 따르겠다고 한다',sub:'후원자를 얻는다 · 그가 흔들리면 함께 흔들린다',fn:()=>{
+      const p=v109addPatron(P,role,2,'noticed');v109addMerit(P,'help',1,role+'을(를) 따라 공을 세웠다',p.id);
+      fx({fame:ri(3,6),wealth:ri(2,6)});return `{me}은(는) ${role}의 휘하에서 일하기로 했다. 그가 {me}의 일을 기억해 두었다가 윗사람에게 말해 주기 시작했다.`;}},
+    {t:'자기 공을 분명히 알린다',sub:'처세·명성에 달렸다 · 서툴면 오히려 미움을 산다',fn:()=>{
+      if(roll(.5,P.sk.wit,P.fame)){const p=v109addPatron(P,role,3,'noticed');v109addMerit(P,'battle',2,'공을 윗사람 앞에서 인정받았다',p.id);
+        fx({fame:ri(5,9),wealth:ri(3,8)});v7gr('social',1.5);return `{me}은(는) 자신이 한 일을 담담히 말했다. ${role}은(는) 고개를 끄덕이며 {me}의 공을 기록에 올려 두라고 했다.`;}
+      const p=v109addPatron(P,role,1,'noticed');fx({fame:-2,wit:1});return `말이 지나쳐 ${role}의 이마가 찌푸려졌다. 그래도 {me}을(를) 아주 내치지는 않았다. 인연은 이어졌으나 가볍다.`;}},
+    {t:'거리를 둔다',sub:'얽히지 않는다',fn:()=>{fx({wit:1});return `{me}은(는) 정중히 물러났다. ${role}은(는) 더 권하지 않았고, 군영의 소문에는 {me}의 이름이 한동안 오르내렸다.`;}}
+  ],'전쟁');
+},{once:true});
+
+/* ---- 4) 군에 말과 군량을 대다 — 재산으로 세우는 공 ---- */
+v9ask('v109_supply',0.5,P=>v109mongol(P)&&P.age>=25&&P.age<=65&&P.wealth>=25&&v109war(P)&&P.year>=1190,P=>{
+  const pa=v109act(P)[0];
+  return v7sc('군에 말과 군량을 대다','전란이 이어지자 군영에서 말과 양, 마른 고기를 거두러 사람이 왔다. 내는 만큼 공으로 기록되겠지만, 가축을 내놓으면 집의 살림이 줄어든다.'+(pa?` ${pa.role}도 {me}의 이름을 꺼냈다고 한다.`:''),[
+    {t:'넉넉히 내놓는다',sub:'재산 −, 명성 +, 공으로 기록된다',fn:()=>{fx({wealth:-ri(10,18),fame:ri(3,6)});v109addMerit(P,'supply',2,'말과 군량을 넉넉히 보탰다',pa&&pa.id);return '{me}은(는) 좋은 말과 가축을 가려 내놓았다. 군영에서 {me}의 이름이 기록에 올랐다.';}},
+    {t:'필요한 만큼만 낸다',sub:'재산 −',fn:()=>{fx({wealth:-ri(3,7),fame:1});v109addMerit(P,'supply',1,'정해진 몫의 군량을 댔다',pa&&pa.id);return '{me}은(는) 정해진 몫만큼 내어 의무를 다했다. 큰 공은 아니지만 이름은 남았다.';}},
+    {t:'형편을 들어 미룬다',sub:'눈 밖에 날 수 있다',fn:()=>{fx({fame:-3});return '{me}은(는) 형편이 어렵다고 둘러댔다. 군영 사람의 표정이 차가워졌다.';}}
+  ],'전쟁');
+},{cool:8});
+
+/* ---- 5) 후원자의 부름 — 그가 기억하는 공 ---- */
+v9ask('v109_pat_call',0.5,P=>P.status==='free'&&!P.dead&&!P.away&&v109act(P).some(p=>p.w>=1&&P.year-p.y>=2)&&v109score(P)>=3,P=>{
+  const p=v109act(P).filter(x=>P.year-x.y>=2).sort((a,b)=>b.w-a.w)[0];
+  const m=v109top(P,p.id);
+  const mem=m?`${m.y}년 ${V109_KIND[m.kind]}의 일을 기억하고 있다고 했다.`:'오래전부터 {me}의 일을 눈여겨봤다고 했다.';
+  return v7sc('후원자의 부름',`${p.role}이(가) {me}을(를) 불러 안부를 물었다. 그는 ${mem} 이제 그 인연을 한번 써 보겠느냐는 뜻이 담겨 있다.`,[
+    {t:'도움을 청한다',sub:'재산·명성 +, 신세를 진다',fn:()=>{
+      if(chance(.5+.1*p.w)){fx({wealth:ri(6,14),fame:ri(2,5)});return `${p.role}이(가) 사람을 보내 {me}의 일을 거들어 주었다. 신세를 졌으니 언젠가 갚아야 할 것이다.`;}
+      fx({fame:-1});return `${p.role}도 형편이 여의치 않았다. 말은 따뜻했으나 실제로 도움이 되지는 않았다.`;}},
+    {t:'선물을 드리고 인연을 다진다',sub:'재산 −, 인연이 깊어진다',fn:()=>{fx({wealth:-ri(3,8),fame:2});if(p.w<3&&chance(.3))p.w+=1;return `{me}은(는) 좋은 말 한 필을 ${p.role}에게 보냈다. 두 사람 사이의 줄이 한결 단단해졌다.`;}},
+    {t:'안부만 전하고 물러난다',fn:()=>{fx({wit:1});return '{me}은(는) 도움을 청하지 않고 안부만 전했다. 인연은 그대로 남았다.';}}
+  ],'정치');
+},{cool:6});
+
+/* ---- 6) 후원자의 천거 — 후원자 → 관직 (기존 v35 의 office 기록 방식을 그대로 쓴다) ---- */
+v9ask('v109_pat_off',0.35,P=>typeof v35St==='function'&&v35St(P)&&isMg(P)&&P.fame>=15&&v109act(P).some(p=>p.w>=2&&P.year-p.y>=2),P=>{
+  const p=v109act(P).filter(x=>x.w>=2&&P.year-x.y>=2).sort((a,b)=>b.w-a.w)[0];
+  P.flags.v35_next=P.year+8;
+  const tier=p.w>=3?2:1,kind=v35KindOf(P,tier),nm=V35_OFFNAME[kind];
+  return v7sc('후원자의 천거',`${p.role}이(가) {me}의 공과 충직을 들어 ${nm}의 자리에 천거했다. 이 자리는 그의 이름이 있어 열린 길이다.`,[
+    {t:'천거를 받아들인다',sub:'명성·재산 +',fn:()=>{fx({fame:ri(5,9),wealth:ri(8,12),know:2,wit:2});v35Apply(P,'p',tier,p.role);v109addMerit(P,'trust',2,p.role+'의 천거로 관직을 얻었다',p.id,undefined,'patron');return `{me}은(는) ${nm}의 자리를 맡았다. ${p.role}에게 진 빚은 오래 남을 것이다.`;}},
+    {t:'정중히 사양한다',fn:()=>{fx({wit:1,fame:1});return '{me}은(는) 지금의 삶을 이어 가겠다며 천거를 물렸다. 인연은 변함없다.';}}
+  ],'관직');
+},{once:true});
+
+/* ---- 7) 칸의 부름 — 칸의 신임 → 조정 ---- */
+const v109khan=P=>v109Pt(P).filter(p=>p&&(p.role==='칸'));
+v9ask('v109_khan',0.4,P=>v109mongol(P)&&P.year>=1206&&P.year<=1290&&P.age>=22&&P.age<=60&&v109khan(P).length>0,P=>{
+  const k=v109khan(P)[0],alive=k.st==='alive';
+  return v7sc('칸의 부름',alive?'칸이 {me}을(를) 천막으로 불렀다. 케식 시절부터 보아 온 얼굴이라며 큰 모임에 곁에 서라고 했다.':'새 칸의 사람이 찾아왔다. 선대 칸의 곁에서 일한 {me}의 공이 아직 기록에 남아 있다며 조정의 모임에 나오라고 했다.',[
+    {t:'기꺼이 나아가 시립한다',sub:'명성 +, 칸의 눈에 든다',fn:()=>{fx({fame:ri(5,9),wealth:ri(4,10)});v109addMerit(P,'trust',3,'칸의 모임에 불려 나갔다',k.id);if(!alive)k.heir=1;return alive?'{me}은(는) 모임의 한쪽에 서서 칸의 말을 들었다. 사람들이 {me}의 이름을 다시 보았다.':'{me}은(는) 새 칸 앞에 섰다. 선대의 공이 지금의 신임으로 이어졌다.';}},
+    {t:'공을 사양하고 돌아간다',fn:()=>{fx({fame:2,wit:1});return '{me}은(는) 자리를 사양했다. 칸의 사람은 겸손하다며 고개를 끄덕였다.';}}
+  ],'정치');
+},{once:true});
+
+/* ---- 8) 후원자의 부재 — 죽음·몰락, 공적은 남는다 ---- */
+v9ask('v109_pat_end',2.0,P=>P.status==='free'&&!P.dead&&!P.away&&v109Pt(P).some(p=>v109real(p)&&p.role!=='칸'&&p.st!=='alive'&&!p.told),P=>{
+  const p=v109Pt(P).find(x=>v109real(x)&&x.role!=='칸'&&x.st!=='alive'&&!x.told);p.told=1;
+  const keep='{me}이(가) 쌓은 공은 기록에 남아 있지만, 이제 그 이름으로 길을 열어 줄 사람은 없다.';
+  if(p.st==='dead')return v7sc('후원자의 죽음',`${p.role}이(가) 세상을 떠났다. ${keep}`,[
+    {t:'장례에 가서 예를 다한다',sub:'재산 −, 후계와 인연이 이어진다',fn:()=>{fx({wealth:-ri(2,5),fame:2});p.heir=1;return `{me}은(는) ${p.role}의 장례에 가서 마지막 예를 다했다. 후계자가 이를 기억해 두겠다고 했다.`;}},
+    {t:'새로운 줄을 찾는다',sub:'처세에 달렸다',fn:()=>{if(roll(.45,P.sk.wit,P.fame)){const q=v109addPatron(P,'그의 후계자',1,'heir');q.n=0;return '{me}은(는) 후계자에게 다가가 새 인연을 맺었다. 이전만은 못하지만 길은 이어졌다.';}fx({fame:-1});return '{me}의 청은 정중히 거절되었다. 이제 스스로 길을 열어야 한다.';}},
+    {t:'조용히 애도한다',fn:()=>{fx({wit:1});return '{me}은(는) 홀로 그를 기렸다. 옛 공은 기록에 남았다.';}}
+  ],'정치');
+  return v7sc('후원자의 몰락',`${p.role}이(가) 권력 다툼에서 밀려났다는 소식이 닿았다. ${keep}`,[
+    {t:'끝까지 곁에 남는다',sub:'재산·명성 −, 의리로 남는다',fn:()=>{fx({wealth:-ri(4,9),fame:-2});p.loyal=1;return `{me}은(는) 몰락한 ${p.role}의 곁에 남았다. 이익은 없으나 사람들은 {me}을(를) 의리 있는 사람으로 기억했다.`;}},
+    {t:'조용히 거리를 둔다',fn:()=>{fx({wit:1,fame:-1});return `{me}은(는) ${p.role}과의 왕래를 줄였다. 옛 공은 기록에 남았으나 그의 이름은 더 쓰지 못한다.`;}},
+    {t:'나서서 변호한다',sub:'위험하다',fn:()=>{if(chance(.4)){fx({fame:3});p.loyal=1;return `{me}의 변호가 일부 받아들여졌다. ${p.role}은(는) 끝내 복권되지 못했으나 {me}의 이름은 높아졌다.`;}fx({fame:-4,wealth:-ri(2,6)});return '변호는 받아들여지지 않았고, {me}도 의심의 눈초리를 받았다.';}}
+  ],'정치');
+},{cool:1});
+
+/* ---- 인생 결말 회고: v98Recall 에 줄을 하나 덧붙인다(자리가 있을 때만, 저장된 사실만) ---- */
+{
+  const r0=v98Recall;
+  v98Recall=function(P){
+    const out=r0.apply(this,arguments);
+    try{
+      if(!P||out.length>=V98_MAX)return out;
+      const M=v109M(P),T=v109Pt(P);
+      if(!M.length&&!T.filter(v109real).length)return out;
+      const parts=[];
+      const top=M.slice().sort((a,b)=>b.w-a.w||b.y-a.y)[0];
+      if(top&&top.w>=2&&V109_KIND[top.kind])parts.push(`${top.y}년 ${V109_REC[top.kind]}이(가) 기록에 남았다`);
+      const p=T.filter(v109real).sort((a,b)=>b.w-a.w)[0];
+      if(p){const tail=p.role==='칸'?'':p.st==='dead'?' 그가 먼저 세상을 떠난 뒤에도 그 인연은 기록에 남았다':p.st==='fallen'?' 그가 몰락한 뒤에도 옛 인연은 기록에서 지워지지 않았다':'';parts.push(`${p.y}년부터 ${p.role}의 후원을 받았다.${tail}`);}
+      if(parts.length){const s=v98jf(parts.join('. ').replace(/\.\./g,'.').replace(/([^.])$/,'$1.'));if(out.indexOf(s)<0)out.push(s);}
+    }catch(e){}
+    return out;
+  };
+}
+/* ===== v110: 자녀·손주의 고위 혼담과 황금씨족 혼인 (5단계) — 새 모듈. 기존 v34·v54·v80b(hm_high)·goldenTie·후계·혈통의 코드·확률·문구는 바꾸지 않는다 =====
+   hm_after(사돈 후속)가 자연 플레이에서 거의 뜨지 않던 원인(조사 결과):
+     · 조건(hmTie)은 혼담 3~15년 뒤 열두 해 안팎 충족되지만, 사건 풀에 수백 개의 후보가 있어 가중치 0.8의 장면이 뽑힐 몫은 해마다 0.3% 안팎이다.
+       그 사이에 혼담 자체(hm_high)도 드물어(2,000생 중 몇 건) 두 단계가 겹쳐 사실상 보이지 않았다. 코드 오류나 조건 모순은 아니다.
+     · v51(관직)과 같은 방식으로, 조건이 맞는 해마다 독립 판정(V110_AFTER)을 한 번 더 한다. 장면·조건·효과는 기존 hm_after 를 그대로 쓴다.
+   데이터(새 최상위 저장 필드 없음 — 자녀·손주 객체와 P.flags 안에만 둔다. goldenTie 는 공유하지 않는다)
+     u.hmx   = {n,lvs:[…],res}                    제안 이력. 같은 아이에게 같은 단계의 혼담을 두 번 하지 않고, 아이당 최대 2번까지.
+     u.hmPend= {lv,y,house,who,desc,tr,terms,gen}  수락했으나 아직 성사되지 않은 혼담(다음 해에 성사 또는 취소가 결정됨)
+     u.mar   = {lv,y,house,who,desc,tr,gen}        성사된 고위 혼인 기록(혼인 이력)
+     u.royal = {house,kind('katun'|'guregen'),y,lv} 황금씨족과 혼인한 경우의 별도 신분 기록. 딸은 카툰, 아들은 구레겐. 부모의 goldenTie 와 별개이며 부모가 카툰·구레겐이어도 자동으로 생기지 않는다.
+     (u = P.kids 의 자녀 또는 자녀의 kids[] 의 손주)
+   단계(lv): 1 권세 있는 귀족 집안 / 2 천호장·만호장을 낸 노얀 집안(정주국은 그 지역 상위 가문) / 3 황금씨족 방계 / 4 칸의 가까운 친족.
+     3·4단계는 v34 와 같은 시기·권역(1206~1280, 몽골 영향권)에서만, 4단계는 몽골 제국 출신에 1260년까지만 둔다(게임상 가정).
+   점수(v110pts): 부모의 공적·후원(v109legacy) + 가문 지위(서열·관직·명성) + 황금씨족 인연(본인 goldenTie, 손주는 자녀 쪽 royal) — 세대가 멀어질수록 줄어든다(자녀 1, 손주 0.5). 점수는 제안이 올 수 있는 최고 단계만 정한다.
+   후원자가 죽거나 몰락하면 영향력이 줄어(v109power) 점수가 내려가고, 성사 전 취소 가능성이 올라간다. 공적 기록 자체는 남는다.
+   성사해도 후계·혈통·서열은 바뀌지 않는다(자동 계승 없음).
+   독립 판정: 부모가 36세 이상(손주는 55세 이상)이고 자유·재세 중, 적령(16~30세) 미혼 자녀·손주가 있을 때 해마다 V110_P. 같은 사람에게 한 번 더 하기 전 6년 쿨다운. */
+const V110_P=.07,V110_AFTER=.2,V110_CD=6;
+/* 1·2단계 문턱. 같은 근원의 점수 중복을 없앤 뒤(v109b) 점수 분포가 내려가서, 같은 2,000생 표본에서 1·2단계 제안 대상이 정리 전과 같은 비율이 되도록
+   분위수로 맞춘 값이다(자녀 [2.3, 3.5], 손주 [1.75, 3.5]; 정리 전 2.5·5. 5,000생 비교에서 1·2단계 제안 수가 정리 전과 같았다). 3단계 이상의 문턱(8·12)과 자격(황금씨족 인연 확인)은 바꾸지 않았다. */
+const V110_T={1:[2.3,3.5],2:[1.75,3.5]};
+const v110gold=P=>typeof v34Ctx==='function'&&v34Ctx(P)&&P.year>=1206&&P.year<=1280;
+function v110table(P,lv){
+  if(lv>=3){
+    const hs=typeof v34House==='function'?v34House(P):'툴루이';
+    return lv===3?{tr:'몽골족',d:'황금씨족 '+hs+'가의 방계',who:'황금씨족 '+hs+'가',rk:5,royal:hs}
+                 :{tr:'몽골족',d:'황금씨족 '+hs+'가의 가까운 친족',who:'황금씨족 '+hs+'가의 가까운 친족',rk:5,royal:hs};
+  }
+  const pt=(typeof hmPartners==='function')?hmPartners(P):{list:[]};
+  const L=pt.list.filter(c=>c.rk<=4&&!/황금씨족|종실/.test(c.d));
+  if(isMg(P)){
+    return lv===1?{tr:'몽골족',d:'권세 있는 귀족 집안',who:'권세 있는 귀족 집안',rk:4}
+                 :{tr:'몽골족',d:'천호장·만호장을 낸 노얀 집안',who:'이름 높은 노얀 집안',rk:4};
+  }
+  const c=(L.length?L[(lv-1)%L.length]:null)||{tr:'이웃 나라',d:'이름 있는 가문',who:'이름 있는 가문',rk:3};
+  return {tr:c.tr,d:c.d,who:c.who,rk:Math.max(3,c.rk)};
+}
+function v110pts(P,gen,par){
+  let s=0;
+  const f=P.flags||{};
+  const d=gen===1?1:.5;
+  try{s+=v109legacy(P,gen);}catch(e){}
+  s+=(P.rank>=4?2:P.rank>=3?1:0)*d;
+  s+=((f.office?1.5:0)+(Array.isArray(f.officeHist)&&f.officeHist.length?.5:0))*d;
+  s+=Math.min(2,(P.fame||0)/40)*d;
+  if(f.goldenTie)s+=(gen===1?3:1.5);
+  if(gen>=2&&par&&par.royal)s+=2;
+  return Math.round(s*10)/10;
+}
+/* 황금씨족 혼담(3·4단계) 자격: 점수만이 아니라 실제 인연이 기록에 있어야 한다 — 황금씨족 혼인(goldenTie), 케식·칸 후원자, 자녀 쪽 royal 기록 */
+function v110evid(P,par){
+  const f=P.flags||{};
+  if(f.goldenTie||(par&&par.royal))return true;
+  if(v109Pt(P).some(p=>v109real(p)&&(p.role==='칸'||p.by==='keshig')))return true;
+  return v109M(P).some(m=>m.kind==='keshig');
+}
+function v110maxLv(P,gen,par){
+  const p=v110pts(P,gen,par),T=V110_T[gen===1?1:2];
+  let lv=0;
+  if(p>=T[0])lv=1;
+  if(p>=T[1])lv=2;
+  if(gen===1){
+    if(p>=8&&v110gold(P)&&v110evid(P,par))lv=3;
+    if(p>=12&&v110gold(P)&&isMg(P)&&P.year<=1260&&(P.flags.goldenTie||(par&&par.royal)))lv=4;
+  }else if(par&&par.royal&&p>=5&&v110gold(P)){lv=Math.max(lv,3); /* 손주: 자녀 쪽에 황금씨족 혼인 기록(royal)이 있을 때만 3단계까지. 4단계는 거리가 멀어 열지 않는다 */
+  }
+  return lv;
+}
+const v110fit=(P,u,gen)=>!!u&&u.alive&&!u.wed&&!u.lost&&!u.apart&&!u.away&&!u.adoptive&&!u.hmPend&&u.age>=16&&u.age<=30&&!(u.hmx&&u.hmx.n>=2);
+function v110units(P){
+  const L=[];
+  (P.kids||[]).forEach(k=>{
+    if(v110fit(P,k,1))L.push({u:k,gen:1,par:null});
+    if(P.age>=55)(k.kids||[]).forEach(g=>{if(g&&g.female!==undefined&&v110fit(P,g,2))L.push({u:g,gen:2,par:k});});
+  });
+  return L;
+}
+const v110ok=P=>P&&!P.dead&&P.status==='free'&&!P.away&&!P.gest&&P.age>=36&&P.year>=1170&&P.year<=1330&&!(P.cd&&P.cd.v110>P.year);
+function v110pick(P){
+  const c=v110units(P).map(x=>{
+    if(x.gen===2&&P.age<55)return null;
+    const mx=v110maxLv(P,x.gen,x.par);if(mx<=0)return null;
+    const tried=(x.u.hmx&&x.u.hmx.lvs)||[];
+    const lvs=[1,2,3,4].filter(l=>l<=mx&&tried.indexOf(l)<0);
+    if(!lvs.length)return null;
+    /* 높은 단계일수록 드물다: 가능한 단계 중 낮은 쪽에 무게 */
+    const w=lvs.map(l=>[l,[0,4,3,1.5,.6][l]]);
+    x.lv=wpick(w);return x;}).filter(Boolean);
+  return c.length?R(c):null;
+}
+const V110_LVNAME={1:'권세 있는 귀족 집안',2:'노얀 집안',3:'황금씨족',4:'칸의 친족'};
+function v110finish(P,x,pend){
+  const u=x.u,t=pend;
+  u.wed=true;u.sched=1;u.hmPend=null;
+  const fem=!u.female;
+  const spouse={name:nameFor(cultureOf(P),fem,null),tribe:t.tr,rank:t.lv>=3?5:4,female:fem,desc:t.desc,age:Math.max(16,u.age+ri(-3,4)),high:1};
+  u.inlaw=spouse;
+  const far=u.female&&t.tr!==P.tribe&&x.gen===1;
+  if(far)u.away=true;
+  u.mar={lv:t.lv,y:P.year,house:t.house,who:t.who,desc:t.desc,tr:t.tr,gen:x.gen};
+  if(t.lv>=3){
+    u.royal={house:t.house,kind:u.female?'katun':'guregen',y:P.year,lv:t.lv};
+    spouse.desc=t.desc+(u.female?' · 왕자의 아내가 되어 카툰이라 불린다':' · 공주의 사위가 되어 구레겐이라 불린다');
+  }
+  u.hmx=u.hmx||{n:0,lvs:[],res:''};u.hmx.res='married';
+  const tx=t.lv>=3?`${u.name}이(가) ${t.desc}의 ${fem?'왕자':'공주'}와 혼인했다(${u.female?'카툰':'구레겐'}).`:`${u.name}이(가) ${t.desc}의 ${fem?'아들':'딸'} ${spouse.name}과(와) 혼인했다.`;
+  addLog(tx);recapLine(tx);
+  const hm=P.flags.hmTie;
+  if(x.gen===1&&(!hm||hm.done||P.year-hm.y>15))P.flags.hmTie={y:P.year,kid:u.name,house:t.desc,tr:t.tr,who:t.who};
+  return spouse;
+}
+function v110Scene(P,x){
+  const u=x.u,gen=x.gen,par=x.par,lv=x.lv,c=v110table(P,lv);
+  P.cd=P.cd||{};P.cd.v110=P.year+V110_CD;
+  u.hmx=u.hmx||{n:0,lvs:[],res:''};u.hmx.n++;u.hmx.lvs.push(lv);
+  const rel=gen===1?(u.female?'딸':'아들'):('손'+(u.female?'녀':'자'));
+  const fem=!u.female;
+  const kind=u.female?'카툰':'구레겐';
+  const house=c.royal||'';
+  const t0={lv,y:P.year,house,who:c.who,desc:c.d,tr:c.tr,gen};
+  const bond=(u.bond==null?50:u.bond);
+  const start=(terms)=>{u.hmPend=Object.assign({},t0,{terms:terms||'normal',y:P.year});};
+  const lead=lv>=3?`${c.who}에서 사람이 찾아와 ${rel} ${u.name}(${u.age}세)의 혼담을 꺼냈다. ${u.female?'왕자의 아내가 되면 카툰이라 불릴 것이다.':'공주의 사위가 되면 구레겐이라 불릴 것이다.'}`:`${c.who}에서 사람이 찾아와 ${rel} ${u.name}(${u.age}세)의 혼담을 넣었다. 상대는 ${c.d}의 ${fem?'아들':'딸'}이다.`;
+  const why=[];
+  try{
+    const tp=v109top(P);
+    if(tp)why.push(`${tp.y}년 ${V109_REC[tp.kind]}이(가) 그쪽에도 알려진 모양이다.`);
+    const pw=v109act(P)[0];if(pw)why.push(`${pw.role}과(와)의 인연도 말이 오갔다.`);
+    if(x.gen===2&&par&&par.royal)why.push(`${par.name}의 혼인으로 이어진 인연도 한몫했다.`);
+    else if(P.flags.goldenTie&&lv>=3)why.push('황금씨족과 맺은 옛 인연이 한몫했다.');
+  }catch(e){}
+  const body=lead+(why.length?' '+why[0]+(why[1]?' '+why[1]:''):'')+' 혼인은 두 집안을 이어 주지만, 지켜야 할 체면과 혼수도 따른다.';
+  const big=lv;
+  return v7sc(lv>=3?'황금씨족에서 온 혼담':'높은 곳에서 온 혼담',body,[
+    {t:'기꺼이 수락한다',sub:'명성 +, 혼수 부담 · 성사 여부는 다음 해에 정해진다',fn:()=>{
+      start('normal');fx({fame:ri(2+big,4+big*2),wealth:-ri(4+big*2,10+big*3)});
+      return `{me}은(는) 사자를 맞아 혼담을 받아들였다. 날을 받고 예물을 준비하는 동안, ${c.who}의 답이 오기를 기다린다.`;}},
+    {t:'조건을 협상한다',sub:'처세·명성에 따라 달라진다 · 틀어지면 혼담이 깨질 수 있다',fn:()=>{
+      let pw=0;try{pw=v109power(P);}catch(e){}
+      const p=.35+(v7sk('social')/100)*.3+Math.min(.2,(P.fame||0)/300)+(pw>=2?.1:0);
+      if(chance(p)){v7gr('social',1.5);start('better');fx({fame:ri(3+big,5+big*2),wealth:-ri(2,6+big)});return `{me}은(는) 혼수와 거처, 아이를 자주 볼 수 있는 조건을 하나씩 짚었고 상대도 양보했다. 혼담은 좋은 조건으로 오가게 되었다.`;}
+      if(chance(.5)){start('worse');fx({fame:ri(1,3),wealth:-ri(8+big*2,16+big*3)});return `협상은 팽팽했고 결국 상대의 조건이 대부분 받아들여졌다. 혼담은 이어지지만 {me}의 집안은 비싼 값을 치르게 되었다.`;}
+      u.hmx.res='failed';fx({fame:-3,wit:1});
+      return `{me}이(가) 조건을 지나치게 내걸자 ${c.who}의 사자는 얼굴을 굳히고 돌아갔다. 혼담은 없던 일이 되었다.`;}},
+    {t:`${rel}의 뜻을 묻는다`,sub:'아이의 마음과 집안의 사정 사이',fn:()=>{
+      if(chance(bond>=55?.6:.45)){u.bond=Math.min(100,bond+6);start('normal');fx({fame:ri(2+big,4+big*2),wealth:-ri(3+big,8+big*2)});
+        return `${u.name}은(는) 한참 생각한 끝에 고개를 끄덕였다. "집안과 제 몫을 생각해 보았습니다." {me}은(는) 혼담을 받아들였다.`;}
+      u.bond=Math.min(100,bond+4);u.hmx.res='child_declined';fx({fame:-1});
+      return `${u.name}은(는) 낯선 곳으로 가고 싶지 않다고 했다. {me}은(는) 아이의 뜻을 받아들여 정중히 혼담을 거절했다.`;}},
+    {t:'정중히 사양한다',sub:'소박한 혼인을 택한다',fn:()=>{
+      u.hmx.res='declined';
+      if(lv>=3&&chance(.2)){fx({fame:-2});return `{me}은(는) 집안의 처지가 맞지 않는다며 사양했다. ${c.who}은(는) 불쾌한 기색이었다.`;}
+      fx({fame:1,wit:1});return `{me}은(는) 격이 다른 집안과 얽히기보다 가까운 곳의 혼처를 찾겠다고 말했다. 사자는 예를 갖춰 물러났다.`;}}
+  ],'가정');
+}
+/* 성사·취소: 수락한 다음 해에 정해진다 */
+function v110cancelP(P,t){
+  let p=.1;
+  /* 후원자를 잃은 경우에만 취소 가능성이 올라간다: 관직 추천자를 후원자로 세지 않게 된 뒤로는 후원자가 처음부터 없는 사람이 대부분이므로, '영향력 1 미만'만으로는 거의 모두가 해당되어 버린다 */
+  try{if(t.lv>=2&&v109power(P)<1&&v109Pt(P).some(x=>v109real(x)&&x.role!=='칸'&&x.by!=='royal'&&x.st!=='alive'))p+=.1;}catch(e){}
+  if(typeof warYear==='function'&&warYear(P.year))p+=.08;
+  if(t.lv>=4)p+=.1;else if(t.lv>=3)p+=.05;
+  if(t.terms==='worse')p-=.03;
+  return Math.max(.05,Math.min(.4,p));
+}
+function v110resolve(P){
+  if(!P||P.dead||!Array.isArray(P.kids))return;
+  const all=[];
+  P.kids.forEach(k=>{all.push({u:k,gen:1,par:null});(k.kids||[]).forEach(g=>{if(g)all.push({u:g,gen:2,par:k});});});
+  all.forEach(x=>{
+    const u=x.u,t=u.hmPend;
+    if(!t||P.year<=t.y)return;
+    if(!u.alive){u.hmPend=null;return;}
+    if(G.q.length>=3)return;
+    if(chance(v110cancelP(P,t))){
+      const pol=chance(.55);
+      u.hmPend=null;u.hmx=u.hmx||{n:1,lvs:[t.lv],res:''};u.hmx.res=pol?'cancel_political':'cancel_house';
+      const why=pol?(t.lv>=3?'그쪽 궁정의 정치 사정이 바뀌어':'권력 다툼의 여파로'):'그쪽 집안에 상이 나서';
+      addLog(`${u.name}의 혼담이 ${why} 없던 일이 되었다.`);
+      G.q.push(v7sc('깨진 혼담',`${t.who}에서 사람이 와서, ${why} 이번 ${u.name}의 혼담을 물려야겠다고 전했다. 정중한 사과와 함께 예물은 돌려받았다. 아이의 잘못도, {me}의 잘못도 아니다.`,[
+        {t:'받아들이고 위로한다',sub:`${u.name}의 마음을 달랜다`,fn:()=>{u.bond=Math.min(100,(u.bond==null?50:u.bond)+3);fx({fame:-1,wit:1});return `{me}은(는) 예물을 거두고 ${u.name}을(를) 다독였다. 혼처는 다시 찾아보면 된다.`;}},
+        {t:'섭섭함을 내색하지 않고 넘긴다',fn:()=>{fx({wit:1});return '{me}은(는) 사자를 예로 대하며 돌려보냈다. 소문은 오래가지 않았다.';}}
+      ],'가정'));
+    }else{
+      const sp=v110finish(P,x,t);
+      const roy=t.lv>=3;
+      G.q.push(v7sc(roy?'황금씨족과의 혼례':'높은 집안과의 혼례',`${u.name}의 혼례가 치러졌다. ${t.desc}의 ${sp.female?'딸':'아들'} ${sp.name}이(가) 새 식구가 되었다.${roy?(u.female?` 사람들은 ${u.name}을(를) 카툰이라 불렀다.`:` 사람들은 ${u.name}을(를) 구레겐이라 불렀다.`):''} 혼인으로 이름이 높아졌으나, ${u.name}의 앞날이 그쪽 집안의 형세에 달리게 되었다.`,[
+        {t:'혼례를 지켜본다',fn:()=>{fx({fame:ri(2+t.lv,4+t.lv*2)});return `{me}은(는) 두 집안이 예를 나누는 모습을 지켜보았다. 이 혼인이 ${u.name}의 지위나 집안의 계승을 바꾸지는 않지만, 이름은 한 단계 높아졌다.`;}}
+      ],'가정'));
+    }
+  });
+}
+const V110_UP={3:.04,4:.03};
+/* 자격이 확인된 3·4단계 후보에게는 낮은 단계의 가중치에 가려지지 않도록 따로 한 번 판정한다(여전히 희귀) */
+function v110upper(P){
+  const L=v110units(P).map(x=>{const mx=v110maxLv(P,x.gen,x.par);const tried=(x.u.hmx&&x.u.hmx.lvs)||[];
+    const lv=mx>=4&&tried.indexOf(4)<0?4:(mx>=3&&tried.indexOf(3)<0?3:0);if(!lv)return null;x.lv=lv;return x;}).filter(Boolean);
+  if(!L.length)return null;
+  const x=R(L);return chance(V110_UP[x.lv])?x:null;
+}
+function v110roll(P){
+  if(!v110ok(P)||G.q.length>=2)return;
+  const hm=P.flags&&P.flags.hmTie;
+  if(typeof hmTie==='function'&&hmTie(P)&&chance(V110_AFTER)){
+    const e=[].concat(GEN).find(z=>z.id==='hm_after');
+    if(e){let ok=false;try{ok=e.cond(P);}catch(x){}
+      if(ok){const s=e.mk(P);if(s){s.v110='hm_after';G.q.push(s);return;}}}
+  }
+  if(P.flags&&P.flags.v110y===P.year)return;
+  const up=v110upper(P);
+  if(up){P.flags.v110y=P.year;const s0=v110Scene(P,up);if(s0)G.q.push(s0);return;}
+  if(!chance(V110_P))return;
+  const x=v110pick(P);
+  if(!x)return;
+  P.flags.v110y=P.year;
+  const s=v110Scene(P,x);
+  if(s)G.q.push(s);
+}
+{
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v110resolve(P);v110roll(P);}catch(e){}return r;};
+}
+/* 인생 결말 회고: 자녀의 고위 혼인(저장된 사실만, 자리가 있을 때) */
+{
+  const r0=v98Recall;
+  v98Recall=function(P){
+    const out=r0.apply(this,arguments);
+    try{
+      if(!P||out.length>=V98_MAX)return out;
+      const L=[];
+      (P.kids||[]).forEach(k=>{if(k&&k.mar)L.push({u:k,gen:1});(k.kids||[]).forEach(g=>{if(g&&g.mar)L.push({u:g,gen:2});});});
+      if(!L.length)return out;
+      const top=L.sort((a,b)=>b.u.mar.lv-a.u.mar.lv||a.u.mar.y-b.u.mar.y)[0],u=top.u,m=u.mar;
+      const rel=top.gen===1?'':'손';
+      let s;
+      if(u.royal)s=`${m.y}년 ${rel?'손주 ':'자식 '}${u.name}이(가) 황금씨족 ${m.house}가와 혼인하여 ${u.royal.kind==='katun'?'카툰':'구레겐'}이 되었다.`;
+      else s=`${m.y}년 ${rel?'손주 ':'자식 '}${u.name}이(가) ${m.desc}과(와) 혼인했다.`;
+      s=v98jf(s);if(out.indexOf(s)<0)out.push(s);
+    }catch(e){}
+    return out;
+  };
+}
+/* ===== v111: 귀족(주인) 시점의 노예·첩 (6단계) — 새 모듈. 노예로 사는 쪽(P.master·v12~v16·v74·v103)과 첩 관계(m.conc)의 코드·확률·문구는 바꾸지 않는다 =====
+   데이터(새 최상위 저장 필드 없음 — P.flags 안에만 둔다. 옛 저장본에는 없어도 빈 배열로 읽는다)
+     P.flags.owned = [{id,name,female,age,y,how,origin,st,end,kid,note}]   내가 거느린 사람들(P.master 와 별개).
+         age: 거느리기 시작한 해의 나이(현재 나이 = age + P.year − y) / how: war 전리품 · bought 샀다 / st: owned 곁에 있음 · sold 팔림 · freed 자유 · fled 달아남 · conc 첩이 됨 · lost 내가 몰락해 흩어짐
+         kid: 노예 곁에서 자란 아이 {name,female,age,y,adopted}. 거두면 일반 입양아(P.kids, adoptive.why='captive')가 된다.
+     P.flags.conc  = [{id,name,y,st,rule,umm,child,end}]                   첩 관계. st: keep · ended. 기존 다처(P.cowives)·노예 쪽 첩(P.master.conc)과 별개다.
+     자녀 객체(첩의 아이): k.concChild={rule,from} — 일반 자녀(P.kids)와 같은 모양이며 mother 에 첩의 이름이 들어간다.
+     자녀의 마음: k.love={name,y,res} — 종과 가까워진 일의 결과.
+   소유와 해방·입양의 순서: ① 노예 신분에서 풀어 주고(해방) ② 그 아이를 거두어 자녀로 들인다. 아이는 노예 신분인 채로 자녀에 들지 않는다(v107_captive 와 같은 순서).
+   내가 포로·노예가 되면(P.status 'slave' 또는 captive) 거느리던 사람의 기록은 lost 로, 첩 관계는 ended 로 바뀌어 남는다(P.master 와 섞이지 않는다).
+   근거가 갈리는 부분(권역·시대 제한 — 게임상 가정이며 개별 사실을 단정하지 않는다)
+     · 노예 소유: 몽골·금·남송·고려·루스·호라즘·이란·위구르. 서하는 자료가 얇아 제외한다.
+     · 첩 사건: 몽골(공동체 안에서 다른 처첩의 자식도 아버지의 자식으로 쳤다는 정도), 이슬람권(아이를 낳은 여자 노예는 팔 수 없고 주인이 죽으면 자유가 되는 umm walad 관습), 금·남송(첩의 아이는 서자로 적자와 몫이 다르다는 정도)만 다룬다. 그 밖의 권역은 첩 장면을 열지 않는다.
+     · 자녀와 종의 사랑: 몽골·이슬람권은 풀어 준 뒤 혼인이 가능한 길을 열되 반드시 허락되지는 않는다. 금·남송은 양천불혼(良賤不婚) 관행을 따라 혼인 선택지를 열지 않고 첩·곁에 두는 길만 둔다. 근거가 없는 권역은 열지 않는다.
+   주인 쪽 장면은 서열 3 이상이거나 재산이 넉넉한 자유인에게만 열린다. 상속·후계·서열 판정은 바꾸지 않는다. */
+const V111_OWN_POL=['jin','song','goryeo','rus','khw','per','uyghur'];
+const v111own=P=>Array.isArray(P&&P.flags&&P.flags.owned)?P.flags.owned:[];
+const v111cl=P=>Array.isArray(P&&P.flags&&P.flags.conc)?P.flags.conc:[];
+const v111can=P=>!!P&&(isMg(P)||V111_OWN_POL.indexOf(P.pol)>=0);
+function v111rule(P){
+  if(isMg(P))return 'mongol';
+  if(P.pol==='khw'||P.pol==='per'||(P.pol==='uyghur'&&P.religion==='muslim'))return 'muslim';
+  if(P.pol==='jin'||P.pol==='song')return 'chinese';
+  return null;
+}
+const v111noble=P=>!!P&&P.status==='free'&&!P.captive&&!P.dead&&!P.away&&!P.gest&&P.age>=22&&P.age<=72&&P.year>=1190&&v111can(P)&&(P.rank>=3||P.wealth>=55||P.job==='lord');
+const v111cur=P=>v111own(P).filter(o=>o&&o.st==='owned');
+const v111age=(P,o)=>o.age+(P.year-o.y);
+function v111add(P,o){
+  if(!P.flags.owned)P.flags.owned=[];
+  const L=P.flags.owned;
+  const f=o.female===undefined?chance(.5):o.female;
+  const a=o.age||ri(14,38);
+  const r={id:'o'+P.year+'_'+L.length,name:nameFor(cultureOf(P),f,null),female:f,age:a,y:P.year,how:o.how,origin:o.origin||'',st:'owned',end:0,kid:null,note:''};
+  if(a>=20&&chance(o.kidP||.25)){const kf=chance(.5);r.kid={name:nameFor(cultureOf(P),kf,null),female:kf,age:ri(1,9),y:P.year,adopted:0};}
+  L.push(r);
+  if(L.length>10){const i=L.findIndex(x=>x.st!=='owned'&&x.st!=='conc');if(i>=0)L.splice(i,1);}
+  return r;
+}
+const v111desc=(P,o)=>`${o.name}(${v111age(P,o)}세 ${o.female?'여자':'남자'})`;
+function v111setSt(P,o,st,why){o.st=st;o.end=P.year;if(why)o.note=why;}
+/* 내가 포로·노예가 되면 거느리던 사람과 첩 관계는 흩어진다(P.master 와 섞지 않는다) */
+function v111tick(P){
+  if(!P||!P.flags)return;
+  if(P.status==='slave'||P.captive){
+    v111own(P).forEach(o=>{if(o&&(o.st==='owned'||o.st==='conc'))v111setSt(P,o,'lost','내가 포로가 되어 흩어졌다');});
+    v111cl(P).forEach(c=>{if(c&&c.st==='keep'){c.st='ended';c.end=P.year;c.why='lost';}});
+  }
+}
+{
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v111tick(P);}catch(e){}return r;};
+}
+
+/* ---- 1) 전리품으로 온 사람들 ---- */
+v9ask('v111_gain',0.4,P=>v111noble(P)&&P.age>=25&&v111cur(P).length<5&&((typeof warYear==='function'&&warYear(P.year))||(typeof P.flags.campaigned_recent==='number'&&P.year-P.flags.campaigned_recent<=2)),P=>{
+  const n=chance(.35)?2:1;
+  return v7sc('전리품으로 온 사람들',`전쟁이 끝나고 몫으로 ${n===2?'두 사람이':'한 사람이'} 천막 앞에 끌려 왔다. 전쟁에서 잡혀 온 사람들이다. 거두면 집안일을 맡겨야 하고, 먹이고 입히는 일도 따른다.`,[
+    {t:'집안의 일꾼으로 거둔다',sub:'노동력이 늘고 책임도 늘어난다',fn:()=>{const L=[];for(let i=0;i<n;i++)L.push(v111add(P,{how:'war',origin:'전쟁에서 잡혀 온 사람'}));fx({wealth:ri(2,6)});
+      return `{me}은(는) ${L.map(o=>v111desc(P,o)).join(', ')}을(를) 집안에 거두었다.`+(L.some(o=>o.kid)?' 한 사람은 어린 아이를 데리고 있었다.':'');}},
+    {t:'따르는 사람들에게 나누어 준다',sub:'신망 +',fn:()=>{fx({fame:ri(2,4)});return '{me}은(는) 몫을 부하와 가까운 이들에게 나누어 주었다. 사람들이 인심이 후하다고 입을 모았다.';}},
+    {t:'몸값을 받고 돌려보낸다',sub:'재산 +, 명성 +',fn:()=>{fx({wealth:ri(3,8),fame:1});return '{me}은(는) 그들의 가족과 몸값을 흥정해 돌려보냈다.';}}
+  ],'가정');
+},{cool:6});
+
+/* ---- 2) 노예 시장에서 ---- */
+v9ask('v111_buy',0.3,P=>v111noble(P)&&P.wealth>=45&&v111cur(P).length<4&&!(typeof warYear==='function'&&warYear(P.year)),P=>
+  v7sc('사람을 사다','장터에서 거간꾼이 사람을 소개했다. 집안이 커진 만큼 일손이 필요하지만, 사람을 사는 일은 가볍지 않다.',[
+    {t:'값을 치르고 사들인다',sub:'재산 −, 일손 +',fn:()=>{const o=v111add(P,{how:'bought',origin:'장터에서 사들인 사람',kidP:.1});fx({wealth:-ri(6,14)});return `{me}은(는) 값을 치르고 ${v111desc(P,o)}을(를) 집으로 데려왔다.`;}},
+    {t:'값을 깎아 본다',sub:'처세에 달렸다',fn:()=>{if(roll(.5,P.sk.wit,P.fame)){const o=v111add(P,{how:'bought',origin:'장터에서 사들인 사람',kidP:.1});fx({wealth:-ri(3,8)});return `흥정이 통해 ${v111desc(P,o)}을(를) 싼값에 데려왔다.`;}fx({fame:-1});return '거간꾼이 값을 내리지 않아 흥정은 깨졌다.';}},
+    {t:'사지 않는다',fn:()=>{fx({wit:1});return '{me}은(는) 지금 있는 사람들로 충분하다며 돌아섰다.';}}
+  ],'가정'),{cool:12});
+
+/* ---- 3) 달아난 종과 그 뒤 ---- */
+v9ask('v111_flee',0.45,P=>v111noble(P)&&v111cur(P).some(o=>P.year-o.y>=2),P=>{
+  const o=v111cur(P).filter(x=>P.year-x.y>=2)[0];
+  return v7sc('달아난 종',`${o.name}이(가) 밤사이 사라졌다. 며칠 전부터 말수가 줄었다고 한다. 쫓으면 붙잡을 수도 있지만, 사람들 눈이 따라 붙는다.`,[
+    {t:'사람을 풀어 쫓는다',sub:'붙잡으면 돌아온다',fn:()=>{
+      if(chance(.55)){o.note='달아났다가 붙잡혔다';fx({wealth:-1});return `쫓아간 사람들이 ${o.name}을(를) 붙잡아 왔다. ${o.name}은(는) 눈을 내리깔고 말이 없었다.`;}
+      v111setSt(P,o,'fled','달아났다');fx({wealth:-ri(1,3)});return `쫓았으나 ${o.name}의 자취를 끝내 찾지 못했다.`;}},
+    {t:'타일러 곁에 남도록 한다',sub:'처세·명성에 달렸다',fn:()=>{if(roll(.45,P.sk.wit,P.fame)){o.note='달아났다가 스스로 돌아왔다';fx({fame:1});return `${o.name}이(가) 스스로 돌아왔다. {me}은(는) 사정을 묻고 처우를 조금 고쳐 주었다.`;}v111setSt(P,o,'fled','달아났다');return `기다렸지만 ${o.name}은(는) 돌아오지 않았다.`;}},
+    {t:'그냥 보내 준다',sub:'명성 +',fn:()=>{v111setSt(P,o,'freed','달아남을 눈감았다');fx({fame:ri(1,3)});return `{me}은(는) ${o.name}을(를) 쫓지 않기로 했다. 사람들은 쑥덕거렸지만 일은 거기서 끝났다.`;}}
+  ],'가정');
+},{cool:8});
+v9ask('v111_fled_news',0.4,P=>P.status==='free'&&!P.dead&&!P.away&&v111own(P).some(o=>o.st==='fled'&&!o.aft&&P.year-o.end>=3),P=>{
+  const o=v111own(P).find(x=>x.st==='fled'&&!x.aft&&P.year-x.end>=3);o.aft=P.year;
+  return v7sc('달아난 종의 소식',`${P.year-o.end}년 전 달아난 ${o.name}이(가) 먼 곳에서 자유로운 몸으로 살고 있다는 소문이 들려왔다.`,[
+    {t:'모른 척한다',fn:()=>{fx({wit:1});return '{me}은(는) 그 소식을 흘려들었다. 오래된 일이다.';}},
+    {t:'사람을 보내 되찾으려 한다',sub:'재산 −, 평판이 상할 수 있다',fn:()=>{fx({wealth:-ri(2,6),fame:-2});if(chance(.35)){o.st='owned';o.note='달아났다가 다시 붙잡혔다';return `${o.name}을(를) 데려왔으나 그 일로 말이 많았다.`;}return `사람을 보냈으나 ${o.name}은(는) 이미 그곳 사람이 되어 있었다.`;}}
+  ],'가정');
+},{once:true});
+
+/* ---- 4) 종을 팔다 ---- */
+v9ask('v111_sell',0.3,P=>v111noble(P)&&v111cur(P).length>=1&&(P.wealth<40||v111cur(P).length>=3),P=>{
+  const o=v111cur(P)[v111cur(P).length-1];
+  return v7sc('종을 내다 팔 것인가',`집안 살림이 팍팍하다. ${o.name}을(를) 팔면 값을 받을 수 있다. 오래 함께한 사람이라 마음이 쓰이기도 한다.`,[
+    {t:'판다',sub:'재산 +',fn:()=>{v111setSt(P,o,'sold','값을 받고 팔았다');fx({wealth:ri(8,16)});return `{me}은(는) ${o.name}을(를) 팔았다. 값은 넉넉히 받았으나 집이 조금 허전해졌다.`;}},
+    {t:'곁에 둔다',fn:()=>{fx({wit:1});return `{me}은(는) ${o.name}을(를) 팔지 않기로 했다.`;}},
+    {t:'자유를 주어 내보낸다',sub:'명성 +, 재산은 그대로',fn:()=>{v111setSt(P,o,'freed','자유를 주었다');fx({fame:ri(2,4)});return `{me}은(는) ${o.name}에게 자유를 주었다. ${o.name}은(는) 한참 동안 말이 없다가 깊이 절했다.`;}}
+  ],'가정');
+},{cool:10});
+
+/* ---- 5) 종에게 자유를 주다 — 해방이 먼저, 입양은 그 뒤 ---- */
+v9ask('v111_free',0.35,P=>v111noble(P)&&v111cur(P).some(o=>P.year-o.y>=3),P=>{
+  const o=v111cur(P).filter(x=>P.year-x.y>=3)[0];
+  const adoptOk=!!o.kid&&!o.kid.adopted&&P.age>=28&&P.age<=62&&!P.kids.some(k=>k.alive&&k.adoptive)&&P.kids.filter(k=>!k.adoptive&&k.alive).length<6;
+  const opts=[
+    {t:'자유를 주고 선물을 쥐여 보낸다',sub:'재산 −, 명성 +',fn:()=>{v111setSt(P,o,'freed','자유를 주었다');fx({wealth:-ri(2,6),fame:ri(3,6)});return `{me}은(는) ${o.name}에게 자유를 주고 길 떠날 채비를 쥐여 주었다.`+(o.kid?` ${o.name}은(는) 아이의 손을 잡고 떠났다.`:'');}},
+    {t:'자유를 주되 곁에 두고 품삯을 준다',sub:'재산 −',fn:()=>{v111setSt(P,o,'freed','자유를 얻고 곁에 남았다');fx({wealth:-ri(1,3),fame:ri(1,3)});return `${o.name}은(는) 자유로운 몸이 되었으나 이 집에 남아 품삯을 받고 일하기로 했다.`;}}
+  ];
+  if(adoptOk)opts.push({t:`자유를 주고 ${o.name}의 아이를 거두어 키운다`,sub:'먼저 풀어 주고, 그 아이를 양자녀로 들인다',fn:()=>{
+    v111setSt(P,o,'freed','자유를 주었다');
+    const kd=o.kid;kd.adopted=P.year;
+    const k=v36AddAdoptee(P,{name:kd.name,female:kd.female,age:kd.age+(P.year-kd.y),from:'주인집에서 자란 아이',bio:{father:'',mother:o.name,fate:'어머니가 이 집에서 종으로 있었다고 한다'},bond:55,why:'captive'});
+    fx({fame:ri(2,5)});
+    return `{me}은(는) 먼저 ${o.name}에게 자유를 주었다. 그리고 ${k.name}을(를) 자기 아이로 거두어 이름을 올렸다. 아이는 이제 노예가 아니다.`;}});
+  opts.push({t:'지금은 그대로 둔다',fn:()=>{fx({wit:1});return `{me}은(는) 결정을 미루었다.`;}});
+  return v7sc('종에게 자유를 줄 것인가',`${o.name}이(가) 이 집에서 ${P.year-o.y}년을 일했다. ${o.kid?'아이도 이 집에서 자라고 있다. ':''}자유를 주면 일손은 줄지만, 사람들의 평판은 좋아질 것이다.`,opts,'가정');
+},{cool:8});
+
+/* ---- 6) 첩으로 들이다 (몽골·이슬람권·금·남송) ---- */
+const v111concOk=P=>{const r=v111rule(P);return !!r&&!P.female&&v111noble(P)&&P.age>=25&&P.age<=60&&v111cl(P).filter(c=>c.st==='keep').length<2&&v111cur(P).some(o=>o.female&&v111age(P,o)>=16&&v111age(P,o)<=36&&!o.kid);};
+v9ask('v111_conc_take',0.3,v111concOk,P=>{
+  const r=v111rule(P);
+  const o=v111cur(P).filter(x=>x.female&&v111age(P,x)>=16&&v111age(P,x)<=36&&!x.kid)[0];
+  const wife=P.spouse&&P.spouse.alive?'아내가 있는 집에 첩을 들이면 집안 분위기가 달라질 수 있다. ':'';
+  return v7sc('종을 첩으로',`${o.name}을(를) 곁에 두라는 말이 집안에서 나왔다. ${wife}첩이 되면 일은 줄겠지만, 이후의 일은 {me}의 책임이 된다.`,[
+    {t:'첩으로 들인다',sub:'곁에 두고 책임진다 · 팔 수 없게 된다',fn:()=>{
+      o.st='conc';o.note='첩이 되었다';
+      if(!P.flags.conc)P.flags.conc=[];
+      P.flags.conc.push({id:'c'+P.year+'_'+P.flags.conc.length,name:o.name,y:P.year,st:'keep',rule:r,umm:0,child:'',end:0,oid:o.id});
+      fx({fame:r==='muslim'?0:-1});
+      if(P.spouse&&P.spouse.alive&&typeof P.spouse.bond==='number')P.spouse.bond=Math.max(0,P.spouse.bond-6);
+      return `{me}은(는) ${o.name}을(를) 첩으로 들였다.`+(P.spouse&&P.spouse.alive?' 아내는 말을 아꼈다.':'');}},
+    {t:'지금처럼 일만 맡긴다',fn:()=>{fx({wit:1});return '{me}은(는) 지금의 자리를 그대로 두었다.';}}
+  ],'가정');
+},{cool:8});
+
+/* ---- 7) 첩이 아이를 낳다 — 지위의 변화 ---- */
+const v111concKid=P=>v111cl(P).find(c=>c.st==='keep'&&!c.child&&P.year-c.y>=1&&P.year-c.y<=12);
+v9ask('v111_conc_child',0.8,P=>P.status==='free'&&!P.dead&&!P.away&&!P.female&&!!v111concKid(P),P=>{
+  const c=v111concKid(P),r=c.rule;
+  const f=chance(.5);
+  P.bseq=(P.bseq||0)+1;
+  const k={name:nameFor(cultureOf(P),f,null),female:f,age:0,alive:true,mother:c.name,kids:[],bid:P.bseq,bond:55,
+    father:{name:P.name,rel:'concubine',since:c.y,year:P.year},concChild:{rule:r,from:c.id}};
+  P.kids.push(k);c.child=k.name;
+  addLog(`첩 ${c.name}이(가) ${f?'딸':'아들'} ${k.name}을(를) 낳았다.`);recapLine(`첩 ${c.name}이(가) ${f?'딸':'아들'} ${k.name}을(를) 낳았다.`);
+  const o=v111own(P).find(x=>x.id===c.oid);
+  const lawTxt=r==='muslim'?`아이를 낳은 여자 노예는 팔 수 없고, 주인이 죽으면 자유의 몸이 된다는 관습이 있다.`:r==='chinese'?`첩의 아이는 서자로 불리며 본처의 자식과 몫이 다르게 여겨지곤 한다.`:`공동체 안에서 아이는 아버지의 자식으로 불린다.`;
+  const opts=[
+    {t:'아이를 자기 자식으로 인정하고 어미를 곁에 둔다',sub:'어미의 처지가 나아진다',fn:()=>{
+      c.umm=(r==='muslim')?1:0;if(o)o.note=(r==='muslim')?'아이를 낳아 팔 수 없게 되었다':'아이를 낳아 처지가 나아졌다';
+      fx({fame:r==='muslim'?2:0,wealth:-ri(1,3)});
+      return `{me}은(는) ${k.name}을(를) 자식으로 받아들였고, ${c.name}은(는) 이제 단순한 일꾼이 아니라 아이의 어미로 대접받게 되었다.`+(r==='muslim'?' 이제 그녀를 팔 수는 없다.':'');}},
+    {t:'어미에게 자유를 주고 아내처럼 대한다',sub:'재산 −, 집안 분위기가 달라질 수 있다',fn:()=>{c.umm=(r==='muslim')?1:0;if(o){o.st='freed';o.end=P.year;o.note='아이를 낳은 뒤 자유를 얻었다';}fx({wealth:-ri(3,8),fame:1});
+      if(P.spouse&&P.spouse.alive&&typeof P.spouse.bond==='number')P.spouse.bond=Math.max(0,P.spouse.bond-5);
+      return `{me}은(는) ${c.name}에게 자유를 주고 곁에 남게 했다. 아이는 ${c.name}의 품에서 자란다.`;}}
+  ];
+  if(r!=='muslim')opts.push({t:'아이만 거두고 어미는 멀리 보낸다',sub:'어미와 아이가 떨어진다',fn:()=>{c.st='ended';c.end=P.year;c.why='sent';if(o){o.st='sold';o.end=P.year;o.note='아이를 낳은 뒤 다른 집으로 보냈다';}k.bond=40;fx({fame:-2});
+    return `{me}은(는) ${k.name}만 집에 두고 ${c.name}을(를) 다른 곳으로 보냈다. 말은 많았다.`;}});
+  return v7sc('첩이 낳은 아이',`${c.name}이(가) ${P.name}의 아이를 낳았다. ${lawTxt} 이제 어미와 아이를 어떻게 대할 것인가.`,opts,'가정');
+},{cool:1});
+
+/* ---- 8) 본처의 아이와 첩의 아이 ---- */
+v9ask('v111_conc_rival',0.5,P=>P.status==='free'&&!P.dead&&!P.female&&P.spouse&&P.spouse.alive&&P.kids.some(k=>k.alive&&k.concChild&&k.age>=3)&&P.kids.some(k=>k.alive&&!k.adoptive&&!k.concChild&&k.age>=3),P=>{
+  const ck=P.kids.find(k=>k.alive&&k.concChild&&k.age>=3);
+  const wk=P.kids.find(k=>k.alive&&!k.adoptive&&!k.concChild&&k.age>=3);
+  const r=ck.concChild.rule;
+  const tail=r==='chinese'?' 서자라는 말이 아이 귀에도 들어가는 모양이다.':'';
+  return v7sc('본처의 아이와 첩의 아이',`${wk.name}과(와) ${ck.name}은(는) 같은 집에서 자라지만 어미가 다르다. 집안 어른들 사이에서 두 아이를 어떻게 대하느냐는 말이 나왔다.${tail}`,[
+    {t:'두 아이를 가리지 않고 대한다',sub:'두 아이 모두와 가까워진다',fn:()=>{wk.bond=clamp((wk.bond==null?50:wk.bond)+2);ck.bond=clamp((ck.bond==null?50:ck.bond)+4);fx({wit:1});return '{me}은(는) 두 아이를 똑같이 불러 앉히고 먹였다. 집안의 말이 한동안 잦아들었다.';}},
+    {t:'본처의 아이를 앞세운다',sub:'본처와 그 아이는 흡족해한다 · 첩의 아이가 서운해한다',fn:()=>{wk.bond=clamp((wk.bond==null?50:wk.bond)+5);ck.bond=clamp((ck.bond==null?50:ck.bond)-6);return '{me}은(는) 집안의 자리와 격식은 본처의 아이를 앞세웠다. 첩의 아이는 말없이 물러났다.';}},
+    {t:'두 아이를 떨어뜨려 키운다',fn:()=>{wk.bond=clamp((wk.bond==null?50:wk.bond)-2);ck.bond=clamp((ck.bond==null?50:ck.bond)-2);fx({wit:1});return '{me}은(는) 다툼을 피하려 두 아이의 거처를 나누었다. 평온해졌지만 둘 사이는 데면데면해졌다.';}}
+  ],'가정');
+},{once:true,cool:4});
+
+/* ---- 9) 종과 가까워진 아이 — 허락의 선택 ---- */
+const v111loveKid=P=>P.kids.find(k=>k.alive&&!k.adoptive&&!k.wed&&!k.away&&!k.lost&&!k.apart&&k.age>=16&&k.age<=26&&!k.love);
+v9ask('v111_love',0.25,P=>{
+  if(!v111noble(P))return false;const r=v111rule(P);if(!r)return false;
+  const k=v111loveKid(P);if(!k)return false;
+  return v111cur(P).some(o=>!o.kid&&o.female!==k.female&&Math.abs(v111age(P,o)-k.age)<=7&&v111age(P,o)>=15);
+},P=>{
+  const r=v111rule(P),k=v111loveKid(P);
+  const o=v111cur(P).filter(x=>!x.kid&&x.female!==k.female&&Math.abs(v111age(P,x)-k.age)<=7&&v111age(P,x)>=15)[0];
+  k.love={name:o.name,y:P.year,res:''};
+  const opts=[];
+  if(r==='mongol'||r==='muslim')opts.push({t:'자유를 주고 혼인을 허락한다',sub:'소문이 돌고 집안 사람들의 눈이 따갑다',fn:()=>{
+    v111setSt(P,o,'freed','자유를 얻고 혼인했다');k.love.res='freed_marriage';
+    k.wed=true;k.sched=1;k.inlaw={name:o.name,tribe:P.tribe||'',rank:1,female:o.female,desc:'이 집에서 일하다 자유를 얻은 사람',age:v111age(P,o)};
+    fx({fame:-ri(2,5)});return `{me}은(는) 먼저 ${o.name}에게 자유를 주었다. 그리고 ${k.name}과(와)의 혼인을 허락했다. 사람들은 쑥덕거렸으나 두 사람은 그 집에서 함께 살게 되었다.`;}});
+  opts.push({t:r==='chinese'?'혼인은 허락할 수 없으나 곁에 두게 한다':'혼인은 안 되나 곁에 두는 것은 허락한다',sub:'아이의 마음을 헤아리되 선을 긋는다',fn:()=>{k.love.res='permitted_near';k.bond=clamp((k.bond==null?50:k.bond)+2);
+    return r==='chinese'?`양가의 신분이 다르면 혼인할 수 없다는 법도가 있어, {me}은(는) 혼인만은 허락하지 않았다. 다만 ${o.name}을(를) ${k.name}의 곁에 두는 것은 막지 않았다.`:`{me}은(는) 혼인까지는 허락하지 않았지만 ${o.name}이(가) ${k.name} 곁에 있는 것은 눈감았다.`;}});
+  opts.push({t:'엄하게 막고 종을 멀리 보낸다',sub:'아이와 사이가 멀어진다',fn:()=>{v111setSt(P,o,'sold','아이와 떼어 내보냈다');k.love.res='forbidden';k.bond=clamp((k.bond==null?50:k.bond)-10);fx({fame:1});
+    return `{me}은(는) ${o.name}을(를) 다른 집으로 보냈다. ${k.name}은(는) 한동안 말을 하지 않았다.`;}});
+  return v7sc('종과 가까워진 아이',`${k.name}이(가) 집안의 ${o.name}과(와) 가까워졌다는 말이 들려왔다. 둘은 숨기지 않았다. 신분이 다른 두 사람의 일을 어떻게 할 것인가.`,opts,'가정');
+},{once:true});
+
+/* ---- 인생 결말 회고: 거느린 사람과 첩(저장된 사실만, 자리가 있을 때) ---- */
+{
+  const r0=v98Recall;
+  v98Recall=function(P){
+    const out=r0.apply(this,arguments);
+    try{
+      if(!P||out.length>=V98_MAX)return out;
+      const L=v111own(P),C=v111cl(P);
+      if(!L.length&&!C.length)return out;
+      const n=L.length,fr=L.filter(o=>o.st==='freed').length;
+      const parts=[];
+      if(n)parts.push(`집안에 거느린 사람이 모두 ${n}명이었고`+(fr?`, 그중 ${fr}명에게 자유를 주었다`:'')+'.');
+      else if(C.length)parts.push(`첩 ${C[0].name}을(를) 곁에 두었다.`);
+      const s=v98jf(parts.join(' ').replace(/고\.$/,'다.'));
+      if(s&&out.indexOf(s)<0)out.push(s);
+    }catch(e){}
+    return out;
+  };
+}
+
+/* 주인집에서 자란 아이를 거둔 경우(adoptive.from='주인집에서 자란 아이')의 결말 문장: 전쟁 포로로 끌려온 아이라는 기존 표현을 이 경로에 맞게 고친다(기존 함수 본문은 그대로) */
+{
+  const a0=v98Adopt;
+  v98Adopt=function(P){
+    let s=a0.apply(this,arguments);
+    try{
+      if(typeof s==='string'&&s&&P&&Array.isArray(P.kids)){
+        const k=P.kids.find(x=>x&&x.adoptive&&x.adoptive.from==='주인집에서 자란 아이');
+        if(k&&k.name&&s.indexOf('전쟁 포로로 끌려온 아이 '+k.name)>=0)s=s.replace('전쟁 포로로 끌려온 아이 '+k.name,'집안의 종이던 사람의 아이 '+k.name);
+      }
+    }catch(e){}
+    return s;
+  };
+}
+
+/* ---- 첩 사건 발생 구조(비교 후 채택): 조건이 맞는 해마다 독립 판정을 한 번 더 한다. 한 사람당 평생 2번까지, 같은 노예는 첩이 되면 대상에서 빠진다(owned.st='conc').
+   기존 가중치 방식의 발생(풀에서 뽑힘)도 그대로 두며, 평생 2번 상한은 둘을 합쳐 센다. 비교 결과는 보고서 참조. */
+const V111_TUNE={conc:.05,child:.15};
+{
+  const e=GEN.find(z=>z.id==='v111_conc_take');
+  if(e){
+    const c0=e.cond,m0=e.mk;
+    e.cond=P=>c0(P)&&(P.flags.v111n||0)<2;
+    e.mk=function(P){const s=m0.apply(this,arguments);if(s)P.flags.v111n=(P.flags.v111n||0)+1;return s;};
+  }
+}
+function v111roll(P){
+  if(!P||!P.flags||P.dead||P.status!=='free'||G.q.length>=2)return;
+  if(P.flags.v111y===P.year)return;
+  const ce=GEN.find(z=>z.id==='v111_conc_child');
+  if(V111_TUNE.child>0&&ce&&ce.cond(P)&&chance(V111_TUNE.child)){const s=ce.mk(P);if(s){P.flags.v111y=P.year;G.q.push(s);return;}}
+  const te=GEN.find(z=>z.id==='v111_conc_take');
+  if(V111_TUNE.conc>0&&te&&te.cond(P)&&chance(V111_TUNE.conc)){const s=te.mk(P);if(s){P.flags.v111y=P.year;G.q.push(s);}}
+}
+{
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v111roll(P);}catch(e){}return r;};
+}
+/* ===== v112: 전란·약탈로 가족과 헤어진 아이 (입양 경로 1종) — 새 모듈. 기존 v36·v37·v40·v41·v98·v99·v107 의 코드·확률·쿨다운·문구는 바꾸지 않는다 =====
+   기존 v37(전쟁고아)은 '친부모가 전란 중 목숨을 잃었다는 전언'이 있는 아이, 이 경로는 '전란 중 가족과 헤어져 소식이 끊겼고 친부모의 이름도 생사도 확인되지 않은' 아이다.
+   - 입양 기록: v36AddAdoptee 재사용, adoptive={y,why:'separated',from:'전란 중 가족과 헤어진 아이',bio:{father:'',mother:'',fate:'전란 중 가족과 헤어져 소식이 끊겼다'}}.
+     친부모 이름은 만들지 않는다(father·mother 는 v107 asked·captive 와 같은 빈 문자열). bio.living 은 쓰지 않는다(없음 = 생사 미상).
+   - 발생: 일반 이벤트 풀(GEN)에 등록하지 않는다. v99 와 같은 방식 — 연초(yearHook)에 해시 판정(난수 소비 없음), beginYear 끝에서 장면 투입. 기본 확률 V112_P.
+     그래서 v37 의 풀 추첨·가중치·발생 확률은 그대로이고, 이 모듈은 같은 해 계획에 입양 장면이 이미 있으면 장면을 넣지 않는다.
+   - 조건(v37Ok 와 같은 구성): 자유민·20~60세·재산 8 이상·친자녀(생존) 6명 미만·생존 입양아 없음, 쿨다운 8년(P.cd, v9ask 와 같은 기존 방식).
+     평생 2회 제한은 새 카운터 없이 P.kids(와 돌려보낸 입양 기록 P.flags.adopteeHist) 안의 adoptive.why==='separated' 기록 수로 센다. 새 저장 필드는 없다.
+   - 전란 표지: 'wsl_siege_*'·'wsl_raid_*' 만 읽는다(1~3년 전). 'wsl_campaign_*'(원정)은 쓰지 않는다. 'raidFoe' 는 쓰지 않는다(약탈혼 기록도 같이 남기므로 습격 자체의 표지가 아니다).
+     siege 는 호출부가 모두 플레이어의 지역·부족·왕조에 걸린 역사 사건이지만, 서하 멸망(wsl_siege_흥경부_1227)만 왕조 전체 조건이라 곁의 전란으로 보지 않고 제외한다.
+   - v99: V99_WHY.separated 를 더하고, 이 유형에 한해 '알고 있는 사실' 문장을 새로 쓴다(부모의 이름·생사를 짐작하지 않는다). v98: 결말 회고에 한 문장을 더한다.
+   역사 표현: 전란 중 진영에 남겨진 아이를 거두어 키운 일이 『몽골비사』에 있다는 정도만 바탕으로 하며, 일반 가정의 관습·법적 지위·상속은 단정하지 않는다. */
+const V112_P=.05;
+const V112_TITLE='가족과 헤어진 아이';
+const V112_FROM='전란 중 가족과 헤어진 아이';
+const V112_FATE='전란 중 가족과 헤어져 소식이 끊겼다';
+const V112_ADOPT=['양자를 들이는 일','부모 잃은 아이','아이를 맡아 달라는 청','입양을 청하는 아이','전리품 속의 아이',V112_TITLE];
+let V112def=null;
+
+/* 곁의 전란 표지: 1~3년 전(올해 제외)의 siege·raid 기록만. 서하 멸망(흥경부 1227)은 제외 */
+function v112War(P){
+  const d=P&&P.done;if(!d)return false;
+  for(const k in d){
+    if(k.indexOf('wsl_siege_')!==0&&k.indexOf('wsl_raid_')!==0)continue;
+    if(k==='wsl_siege_흥경부_1227')continue;
+    const m=/_(\d{4})$/.exec(k);if(!m)continue;
+    const y=+m[1];if(y<P.year&&y>=P.year-3)return true;
+  }
+  return false;
+}
+const v112Count=P=>(P.kids||[]).filter(k=>k&&k.adoptive&&k.adoptive.why==='separated').length
+  +((P.flags&&P.flags.adopteeHist)||[]).filter(k=>k&&k.adoptive&&k.adoptive.why==='separated').length;
+const v112NoAdoptee=P=>!(P.kids||[]).some(k=>k&&k.alive&&k.adoptive);
+const v112Ok=P=>!!P&&P.status==='free'&&!P.dead&&!P.gest&&P.age>=20&&P.age<=60&&P.wealth>=8
+  &&(P.kids||[]).filter(k=>k&&k.alive&&!k.adoptive).length<6&&v112NoAdoptee(P)&&v112Count(P)<2&&v112War(P);
+const v112Cool=P=>!((P.cd||{}).v112_sep>P.year);
+
+function v112Offer(P){
+  const C=cultureOf(P);
+  const female=chance(.5),age=v36Age(6,10);
+  const nm=nameFor(C,female);
+  const bio={father:'',mother:'',fate:V112_FATE};
+  const reg=(eff,gen)=>()=>{
+    if(!v112NoAdoptee(P)||v112Count(P)>=2)return '그 사이 사정이 달라져 아이는 다른 이의 손에 맡겨졌다.'; /* 열린 뒤에 다른 입양이 성립했으면 더하지 않는다 */
+    v36AddAdoptee(P,{name:nm,female,age,from:V112_FROM,bio,bond:gen?65:50,why:'separated'});
+    fx(eff);addLog(`${nm}을(를) ${female?'양녀':'양자'}로 거두었다.`);
+    return `{me}은(는) 전란 중 가족과 헤어진 ${v36Kid(age,female)} ${nm}을(를) ${female?'양녀':'양자'}로 거두었다. 아이의 가족이 누구인지, 어디에 있는지는 확인되지 않았다.`+(gen?' 아이가 굶지 않도록 넉넉히 먹이고 입혔다.':'');};
+  const s=v7sc(V112_TITLE,
+    `전란이 지나간 뒤, 가족과 헤어졌다는 ${age>=14?(female?'소녀가':'소년이'):'아이가'} {me}의 눈에 띄었다. ${age===0?'태어난 지 얼마 안 된 '+(female?'딸':'아들'):age<=2?age+'세쯤 된 어린 '+(female?'딸':'아들'):age+'세쯤 된 '+(female?'딸':'아들')}로, 이름은 ${nm}(이)라고 한다. 전란 중에 가족과 헤어져 소식이 끊겼다고 하며, 가족의 이름과 고향은 확인되지 않았다. 아이를 맡을 사람도 마땅치 않다고 한다.`,[
+    {t:'아이를 거둔다',sub:'가족이 늘고 살림이 조금 든다',fn:reg({wealth:-3,fame:1},false)},
+    {t:'넉넉히 먹이고 입혀 거둔다',sub:'재산 -, 명성 +, 아이와 가까워지기 쉽다',fn:reg({wealth:-8,fame:2},true)},
+    {t:'거둘 형편이 못 된다고 말한다',sub:'아이는 다른 이의 손에 맡겨진다',fn:()=>{fx({wit:1});return '{me}은(는) 아이를 거둘 형편이 못 된다고 말했다. 아이는 다른 이의 손에 맡겨졌다.';}}
+  ],'가문');
+  if(s)s.live=()=>!!P&&!P.dead&&P.status==='free'&&v112NoAdoptee(P)&&v112Count(P)<2;
+  return s;
+}
+
+/* ---- 연간 판정: yearHook 에서 해시 판정(난수 소비 없음), beginYear 끝에서 장면 투입 (v99 와 같은 방식) ---- */
+function v112roll(P){
+  if(!v112Ok(P)||!v112Cool(P)||G.q.length>=2)return;
+  if(typeof v99hs!=='function')return;
+  if(v99hs('v112|r|'+(P.name||'')+'|'+P.born+'|'+P.year)/4294967296<V112_P)V112def={y:P.year};
+}
+function v112fire(P,d){
+  const pl=G.run&&G.run.plan;
+  if(!pl||!P||P.dead||P.year!==d.y)return;
+  if(!v112Ok(P)||!v112Cool(P))return;
+  if(G.scene&&G.scene.title&&V112_ADOPT.indexOf(G.scene.title)>=0)return;
+  if(pl.items.some(it=>it&&it.type==='scene'&&it.scene&&V112_ADOPT.indexOf(it.scene.title)>=0))return; /* 같은 해 계획에 입양 장면이 이미 있으면 넣지 않는다 */
+  if(pl.items.filter(it=>it&&it.type==='scene').length>=3)return; /* 한 해 장면이 이미 3개 이상이면 더하지 않는다 */
+  const s=v112Offer(P);if(!s)return;
+  P.cd=P.cd||{};P.cd.v112_sep=P.year+8;
+  pl.items.push({t:.1+(v99hs('v112|t|'+(P.name||'')+'|'+P.born+'|'+P.year)/4294967296)*.8,type:'scene',scene:s});
+  pl.items.sort((x,y2)=>x.t-y2.t);
+}
+(function(){
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{v112roll(P);}catch(e){}return r;};
+  const bY=beginYear;
+  beginYear=function(){
+    V112def=null;
+    const r=bY.apply(this,arguments);
+    try{const d=V112def;V112def=null;if(d!==null)v112fire(P,d);}catch(e){}
+    return r;
+  };
+})();
+
+/* ---- v99 연결: 아이의 물음 ---- */
+V99_WHY.separated=1;
+{
+  const o=v99know;
+  v99know=function(r,nm){
+    if(r&&r.why==='separated'){
+      return `{me}이(가) 아는 것은 아이의 이름과, 전란 중 가족과 헤어져 소식이 끊겼다는 사실뿐이며, 친부모의 이름과 소식은 확인하지 못했다.`;
+    }
+    return o.apply(this,arguments);
+  };
+}
+
+/* ---- v98 연결: 결말 회고 ---- */
+{
+  const o=v98Adopt;
+  v98Adopt=function(P){
+    let s=o.apply(this,arguments)||'';
+    const ad=(P.kids||[]).filter(k=>k&&k.adoptive&&k.adoptive.why==='separated'&&k.name).pop();
+    if(ad){
+      const t=`전란 중 가족과 헤어진 아이 ${ad.name}을(를) ${ad.female?'양녀':'양자'}로 거두어 키웠다.`;
+      s=s?s+' '+t:t;
+    }
+    return s;
+  };
+}
+/* ===== v98 확장: 자녀의 독립·생업·사망 회고 한 줄 — 새 모듈. 기존 v98·v109·v110·v111 회고의 문장·순서·우선순위는 바꾸지 않는다 =====
+   - v98Recall 을 감싸 기존 회고가 모두 끝난 뒤(v109~v111 래퍼 포함) 자리가 있을 때(out.length<V98_MAX)만 한 줄을 맨 뒤에 덧붙인다. 자리가 없으면 아무것도 하지 않는다.
+   - 읽기만 한다: P.kids 와 P.flags.v52.ind(독립 기록). 새 저장 필드·난수·이벤트가 없다.
+   - 독립 기록은 v52ind(k) 로 조회하지 않는다: 사망한 자녀는 나이가 멈춰 v52key(P.year-k.age)가 해마다 어긋나기 때문이다(기존 결함, 이번에는 고치지 않는다).
+     대신 저장된 키(이름|출생연도+성별)를 직접 해석한다. 이름+성별로 기록이 정확히 하나이고, 같은 이름·성별의 자녀가 P.kids 에 하나뿐이며, 출생연도가 현재 나이와 어긋나지 않을 때만 쓴다.
+     대상이 불분명하면 그 자녀를 건너뛴다.
+   - 대상 제외: 소식 끊김(lost)·포로(captive)·매각/고향에 남음(apart sold/left)·소식 대기(pend)·숨은 자녀(hidden). 강제 혼인은 쓰지 않는다. 혼인 자체는 문장으로 쓰지 않는다.
+   - 자녀 한 명은 한 범주에만 든다. 범주 우선순위: ① 타지 생업(친자녀) ② 성인 자녀 사망 ③ 분가·독립·친척 곁(친자녀) ④ 입양아의 독립·분가·타지 생업.
+     (한 자녀가 여러 조건에 해당하면 위에서 처음 맞는 범주 하나만. 입양아는 사망하지 않았다면 ④, 사망했다면 ②.)
+   - 한 줄 안에 문장은 최대 2개: 비어 있지 않은 범주 중 우선순위가 높은 두 범주. 같은 범주에 여러 명이면 인원수로 요약하고, 한 명일 때만(이름이 유일할 때) 이름을 쓴다.
+   - 사망 연도는 저장되지 않아 쓰지 않는다. 불화·연락·그리움·재회 같은 감정이나 관계는 쓰지 않는다. 손주 수는 결말 첫 문단에 있어 쓰지 않는다. */
+const V98K_FORM={married_home:'home',consent:'home',kin:'kin',work:'work'};
+/* 대상이 확실한 자녀의 독립 기록 하나를 돌려준다. 불확실하면 null */
+function v98kRec(P,k){
+  const ind=P&&P.flags&&P.flags.v52&&P.flags.v52.ind;
+  if(!ind||typeof ind!=='object'||!k||typeof k.name!=='string'||!k.name)return null;
+  const same=(P.kids||[]).filter(x=>x&&x.name===k.name&&!!x.female===!!k.female);
+  if(same.length!==1)return null; /* 같은 이름·성별의 자녀가 둘 이상이면 키가 충돌한다 */
+  const suf=k.female?'f':'m',pre=k.name+'|';
+  const keys=Object.keys(ind).filter(x=>x.indexOf(pre)===0&&/^-?\d+[fm]$/.test(x.slice(pre.length))&&x.slice(-1)===suf);
+  if(keys.length!==1)return null;
+  const by=parseInt(keys[0].slice(pre.length),10),r=ind[keys[0]];
+  if(!r||typeof r!=='object'||!V98K_FORM[r.form]||typeof P.year!=='number'||typeof k.age!=='number')return null;
+  const cur=P.year-k.age; /* 살아 있으면 출생연도, 죽은 자녀는 출생연도 이상(나이가 멈춤) */
+  if(k.alive){if(Math.abs(by-cur)>1)return null;}else if(by>cur+1)return null;
+  return {form:V98K_FORM[r.form]};
+}
+/* 생존·거주를 확정할 수 있는 자녀만 대상 */
+const v98kOk=k=>!!k&&typeof k.name==='string'&&!!k.name&&!k.lost&&!k.captive&&!k.pend&&!k.hidden&&k.apart!=='sold'&&k.apart!=='left';
+/* 범주별 자녀 목록: {work,death,home,kin,adopt}. 한 자녀는 한 범주에만 든다 */
+function v98kFacts(P){
+  const F={work:[],death:[],home:[],kin:[],adopt:[]};
+  (P&&Array.isArray(P.kids)?P.kids:[]).forEach(k=>{
+    if(!v98kOk(k))return;
+    const dead=!k.alive&&!!k.cause&&typeof k.age==='number'&&k.age>=18;
+    const r=v98kRec(P,k);
+    if(k.adoptive){
+      if(dead)F.death.push({k,r});
+      else if(r)F.adopt.push({k,r});
+      return;
+    }
+    if(r&&r.form==='work')F.work.push({k,r});
+    else if(dead)F.death.push({k,r});
+    else if(r&&r.form==='home')F.home.push({k,r});
+    else if(r&&r.form==='kin')F.kin.push({k,r});
+  });
+  return F;
+}
+const v98kUniq=(P,k)=>(P.kids||[]).filter(x=>x&&x.name===k.name).length===1;
+function v98Kids(P){
+  const F=v98kFacts(P),S=[];
+  const one=(L)=>L.length===1&&v98kUniq(P,L[0].k)?L[0].k:null;
+  if(F.work.length){
+    const k=one(F.work);
+    S.push(k?`자식 ${k.name}이(가) 다른 고장으로 생업을 찾아 떠났다.`:`자식 ${F.work.length}명이 다른 고장으로 생업을 찾아 떠났다.`);
+  }
+  if(F.death.length){
+    const k=one(F.death);
+    S.push(k?`어른이 된 ${k.adoptive?(k.female?'양녀':'양자'):'자식'} ${k.name}이(가) 부모보다 먼저 세상을 떠났다.`:`어른이 된 자식 ${F.death.length}명이 부모보다 먼저 세상을 떠났다.`);
+  }
+  if(F.home.length||F.kin.length){
+    const h=F.home.length,n=F.kin.length;
+    if(h&&n)S.push(`자식 ${h}명이 따로 살림을 꾸렸고, ${n}명은 친척 곁으로 옮겨 가 지냈다.`);
+    else if(h){const k=one(F.home);S.push(k?`자식 ${k.name}이(가) 따로 살림을 꾸렸다.`:`자식 ${h}명이 따로 살림을 꾸렸다.`);}
+    else{const k=one(F.kin);S.push(k?`자식 ${k.name}이(가) 친척 곁으로 옮겨 가 지냈다.`:`자식 ${n}명이 친척 곁으로 옮겨 가 지냈다.`);}
+  }
+  if(F.adopt.length){
+    const k=one(F.adopt),lab=k&&(k.female?'양녀':'양자');
+    if(k){const f=F.adopt[0].r.form;S.push(f==='work'?`${lab} ${k.name}이(가) 다른 고장으로 생업을 찾아 떠났다.`:f==='kin'?`${lab} ${k.name}이(가) 친척 곁으로 옮겨 가 지냈다.`:`${lab} ${k.name}이(가) 따로 살림을 꾸렸다.`);}
+    else S.push(`거둔 자식 ${F.adopt.length}명이 따로 살게 되었다.`);
+  }
+  return S.slice(0,2).join(' ');
+}
+{
+  const r0=v98Recall;
+  v98Recall=function(P){
+    const out=r0.apply(this,arguments);
+    try{
+      if(!P||!Array.isArray(out)||out.length>=V98_MAX)return out;
+      const s=v98Kids(P);
+      if(s){const t=v98jf(s);if(out.indexOf(t)<0)out.push(t);}
+    }catch(e){}
+    return out;
+  };
+}
+/* ===== v113: 옷치긴(막내) 규칙 F+S — 새 모듈. 071 의 v52otc·v52heir 와 함께 동작한다 =====
+   - S(적용 여부 고정): 유목 지역에서 살아 있는 친아들이 처음 확인되는 v52roll 에서, 그 시점에 코드가 돌려주는 v52otc(P) 결과를 P.flags.v52.hc(1/0)에 한 번만 저장한다.
+     이미 hc 가 1 또는 0 으로 있으면 덮어쓰지 않는다(재혼·배우자 사망·부족 변경과 무관). 비유목 지역이면 고정하지 않고 다음 판정으로 미룬다.
+     구형 저장본(hc 없음)은 첫 적격 v52roll 에서 당시 판정을 한 번 저장한다. 과거 상태를 추정·재구성하지 않는다.
+   - F(독립한 막내의 형 승격 방지)는 071 의 v52heir 안에 있다. 이 모듈은 저장값만 만든다.
+   - 새 난수·이벤트·카운터가 없다. 저장 필드는 P.flags.v52.hc 하나뿐이다. */
+{
+  const r0=v52roll;
+  v52roll=function(P){
+    try{
+      if(P&&!P.dead&&P.status==='free'&&P.kids&&P.kids.length&&v52gc(P)==='n'&&v52hc(P)===null
+         &&P.kids.some(k=>k&&k.alive&&!k.female&&!k.adoptive)){
+        const st=v52st();
+        if(st.hc!==0&&st.hc!==1)st.hc=v52otc(P)?1:0;
+      }
+    }catch(e){}
+    return r0.apply(this,arguments);
+  };
+}
+/* ===== v114: 「주인이 바뀌다」 카드 본문에 같은 사건의 서술을 합친다 — 새 모듈. v101(124)의 「해방」 방식과 같다 =====
+   - 대상: 주인이 팔아서(028 v12_master_sold)·주인이 죽어서·정복으로 주인이 바뀌어 v16(033)이 「주인이 바뀌다」 카드를 만드는 해.
+     그 해 v12transfer 직후 나온 서술 한 줄(v7L)을 기억해 두었다가, 카드가 실제로 만들어지는 순간 카드 본문 = 기존 사실 문장 + 줄바꿈 + 서술 원문 으로 옮긴다.
+   - 서술은 카드가 만들어진 것이 확정된 때에만 일반 줄에서 뺀다(카드가 없으면 서술은 기존대로 일반 줄). 줄 위치·역사 노트 시점은 v101 의 skip 방식(emitLine)을 그대로 쓴다.
+   - 029 가 이미 별도 카드(「가족의 부고」)로 만드는 주인의 죽음 서술은 합치지 않는다(그 카드와 분류는 그대로).
+   - 제목·소유주 줄·색·계절은 그대로, 본문만 길어진다. 난수·확률·조건·선택지·효과·문구·저장 구조 변경 없음. 새 저장 필드 없음(모듈 안의 임시 값만 쓰고 저장하지 않는다).
+     기억해 둔 것이 없거나 줄을 찾을 수 없으면 모든 것이 기존과 똑같이 동작한다. */
+const V114={pend:null,own:null};
+{
+  const bt=v12transfer;
+  v12transfer=function(why,nm){
+    const r=bt.apply(this,arguments);
+    try{V114.pend=(r&&nm&&nm.name&&typeof P!=='undefined'&&P)?{name:nm.name,y:P.year}:null;}catch(e){V114.pend=null;}
+    return r;
+  };
+}
+{
+  const bl=v7L;
+  v7L=function(text,noteId,x){
+    const p=V114.pend;V114.pend=null;
+    let s0=null;
+    try{if(p&&p.y===P.year&&G&&G.recap)s0={rl:Array.isArray(G.recap.lines)?G.recap.lines.length:0,ll:Array.isArray(G.late)?G.late.length:0};}catch(e){s0=null;}
+    const t=bl.apply(this,arguments);
+    try{
+      if(s0&&typeof t==='string'&&t.indexOf(p.name)>=0){
+        const dec=!!G._deciding,L=dec?G.late:G.recap.lines,n0=dec?s0.ll:s0.rl;
+        const ln=Array.isArray(L)&&L.length===n0+1?L[L.length-1]:null; /* recapLine 이 조사를 고쳐 쓴 실제 줄 */
+        let kin=null;try{kin=typeof v12kn==='function'?v12kn(ln,false):null;}catch(e){kin=null;} /* 029 가 별도 가족 소식 카드(주인의 죽음 등)로 만드는 줄은 그 카드가 따로 있으므로 합치지 않는다 */
+        if(typeof ln==='string'&&!kin&&ln.indexOf(p.name)>=0)V114.own={text:ln,y:P.year,where:dec?'late':'recap',mn:p.name};
+      }
+    }catch(e){}
+    return t;
+  };
+}
+function v114Merge(o,dl,f0){
+  let e=null;
+  if(dl>=0){if(G._defer&&G._defer.length>dl&&G._defer[G._defer.length-1])e=G._defer[G._defer.length-1].e;}
+  else if((G.fid||0)>f0&&G.feed&&G.feed[0])e=G.feed[0];
+  if(!e||e.k!=='event'||e.title!=='주인이 바뀌다'||typeof e.pick!=='string'||e.pick.indexOf(o.mn)<0||typeof e.text!=='string'||!e.text)return false;
+  let ok=false;
+  if(o.where==='recap'){
+    const L=G.recap&&G.recap.lines;
+    if(Array.isArray(L)&&L.lastIndexOf(o.text)>=0){V101.skip.push({text:o.text,y:P.year,kind:'own'});ok=true;}
+  }else{
+    const ll=G.late;
+    if(Array.isArray(ll)&&ll.lastIndexOf(o.text)>=0){ll.splice(ll.lastIndexOf(o.text),1);ok=true;}
+    else if(Array.isArray(G.feed)){
+      for(let i=0;i<Math.min(10,G.feed.length)&&!ok;i++){
+        const f=G.feed[i];
+        if(!f||f.k!=='year'||!Array.isArray(f.lines))continue;
+        const j=f.lines.lastIndexOf(o.text);if(j<0)continue;
+        f.lines.splice(j,1);ok=true;
+        if(!f.lines.length&&!f.news&&!(f.chips&&f.chips.length))G.feed.splice(i,1);
+      }
+    }
+  }
+  if(ok)e.text=e.text+'\n'+o.text;
+  return ok;
+}
+{
+  const bc=v16card;
+  v16card=function(title,pick,text,kin,hint){
+    let o=null,dl=0,f0=0;
+    try{
+      const w=V114.own;
+      if(w&&w.y!==P.year)V114.own=null;
+      else if(w&&title==='주인이 바뀌다'&&typeof pick==='string'&&pick.indexOf(w.mn)>=0){o=w;dl=G._defer?G._defer.length:-1;f0=G.fid||0;}
+    }catch(e){o=null;}
+    const r=bc.apply(this,arguments);
+    if(o){try{v114Merge(o,dl,f0);}catch(e){}V114.own=null;}
     return r;
   };
 }
