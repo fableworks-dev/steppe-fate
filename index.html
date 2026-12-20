@@ -9828,9 +9828,11 @@ function sibLine(s){
   if(kinCut(s))return `<li>${esc(sibWord(s))} ${esc(s.name)} <span class="muted">(${s.known.age}세${kinCutTag(s)})</span></li>`;
   let st='';
   if(s.alive&&s.warTogether){st=' · 함께 끌려옴';}
-  else if(s.alive){st=s.away?` · ${s.apart==='raid'?'헤어져 지냄':'시집감('+esc(triLab(s.spouseTribe||''))+')'} · 소식 드묾`:' · '+(s.bond>=70?'사이 좋음':s.bond>=40?'보통':'소원함')+(s.wed?' · 혼인':'');}
+  else if(s.alive){st=s.away?` · ${s.apart==='raid'?'헤어져 지냄':'시집감'+(s.spouseTribe&&triLab(s.spouseTribe)?'('+esc(triLab(s.spouseTribe))+')':'')} · 소식 드묾`:' · '+(s.bond>=70?'사이 좋음':s.bond>=40?'보통':'소원함')+(s.wed?' · 혼인':'');}
   return `<li>${esc(sibWord(s))} ${esc(s.name)} <span class="muted">(${s.age}세${deadTag(s)}${st})</span></li>`;
 }
+/* 여성 주인공 자녀의 친부(임신 당시 배우자, v115): k.father 가 없고 k.sp 가 있을 때만, 배우자가 바뀐 인생(옛 배우자가 있거나 현재 배우자 이름이 다를 때)에서만 표시한다. 옛 세이브의 아이(k.sp 없음)는 추정하지 않고 비워 둔다 */
+const spTag=k=>{if(!k||k.father||typeof k.sp!=='string'||!k.sp||!P.female)return '';if(!((P.exSpouses||[]).length||!P.spouse||P.spouse.name!==k.sp))return '';return ' · 아버지 '+esc(k.sp);};
 function treeHTML(){return typeof v12kinTree==='function'?v12kinTree(treeHTML0()):treeHTML0();}
 function treeHTML0(){
   const wives=[].concat(P.exSpouses||[],P.spouse?[P.spouse]:[],P.cowives||[]);
@@ -9848,7 +9850,7 @@ function treeHTML0(){
     let inner='';
     if(k.inlaw)inner=`<ul><li>${k.female?'사위':'며느리'} ${esc(k.inlaw.name)} <span class="muted">(${esc(triLab(k.inlaw.tribe))} · ${esc(k.inlaw.desc)})</span>${gk?`<ul>${gk}</ul>`:''}</li></ul>`;
     else if(gk)inner=`<ul>${gk}</ul>`;
-    return `<li>${k.adoptive?(k.female?'양녀':'양자'):(k.female?'딸':'아들')} ${esc(k.name)} <span class="muted">(${k.age}세${k.adoptive&&k.adoptive.bio&&[k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).length?' · 친부모 '+esc([k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).join('·')):''}${k.status==='slave'?' · 노예':(k.status==='free'?' · 자유민':'')}${typeof v52tag==='function'?esc(v52tag(k)):''}${k.father&&k.father.name?' · 아버지 '+esc(k.father.name):''}${k.father&&k.father.uncertain?' · 친부 불확실':''}${k.mother&&k.mother!==P.name?' · 어머니 '+esc(k.mother):''}${deadTag(k)}${k.alive&&k.apart==='left'?' · 고향에 남음 · 소식이 끊김':''}${k.alive&&k.warTogether?' · 함께 끌려옴':''}${k.recog?(k.recog.kind==='accepted'?' · 남편이 자녀로 맞음':(k.recog.kind==='cold'?' · 남편이 다르게 대함':' · 남편이 인정하지 않음')):''}${k.apart==='sold'?(k.reun&&k.reun.stage==='met'?' · 다시 만났으나 따로 지냄':' · 헤어져 지냄'):(k.away&&!(k.apart==='left'&&!k.wed)?' · 시댁 부족으로 떠남':(k.wed?' · 혼인':''))})</span>${inner}</li>`;
+    return `<li>${k.adoptive?(k.female?'양녀':'양자'):(k.female?'딸':'아들')} ${esc(k.name)} <span class="muted">(${k.age}세${k.adoptive&&k.adoptive.bio&&[k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).length?' · 친부모 '+esc([k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).join('·')):''}${k.status==='slave'?' · 노예':(k.status==='free'?' · 자유민':'')}${typeof v52tag==='function'?esc(v52tag(k)):''}${k.father&&k.father.name?' · 아버지 '+esc(k.father.name):''}${k.father&&k.father.uncertain?' · 친부 불확실':''}${spTag(k)}${k.mother&&k.mother!==P.name?' · 어머니 '+esc(k.mother):''}${deadTag(k)}${k.alive&&k.apart==='left'?' · 고향에 남음 · 소식이 끊김':''}${k.alive&&k.warTogether?' · 함께 끌려옴':''}${k.recog?(k.recog.kind==='accepted'?' · 남편이 자녀로 맞음':(k.recog.kind==='cold'?' · 남편이 다르게 대함':' · 남편이 인정하지 않음')):''}${k.apart==='sold'?(k.reun&&k.reun.stage==='met'?' · 다시 만났으나 따로 지냄':' · 헤어져 지냄'):(k.away&&!(k.apart==='left'&&!k.wed)?' · 시댁 부족으로 떠남':(k.wed?' · 혼인':''))})</span>${inner}</li>`;
   }).join('');
   const gcount=P.kids.reduce((s,k)=>s+(k.kids||[]).length,0);
   const a=P.anda;
@@ -9885,7 +9887,7 @@ function friendPart(){
 function loverPart(){
   const L=[];
   (P.ties||[]).forEach(t=>{if(t&&t.kind==='crush'&&t.stage==='close'&&t.name){
-    let st='';if(t.alive===false)st=deadTag(t);else if(t.wed)st=' · 혼인';else if(t.ended)st=' · 헤어짐';else if(t.cut)st=' · 사이가 틀어짐';else if(t.apart)st=' · 멀리 떨어져 지냄';
+    let st='';if(t.alive===false){const pt=t.wed?tiePartner(P,t):null;st=deadTag(pt&&pt.alive===false?pt:t);}else if(t.wed)st=' · 혼인';else if(t.ended)st=' · 헤어짐';else if(t.cut)st=' · 사이가 틀어짐';else if(t.apart)st=' · 멀리 떨어져 지냄';
     L.push({t,st,ended:!!t.ended||!!t.cut,y:t.closeSince||0});}});
   const c=P.flags&&P.flags.cf;
   if(c&&c.lov&&c.name){
@@ -16541,7 +16543,7 @@ function awNews(P){
   [['father','아버지',sn.fa],['mother','어머니',sn.mo]].forEach(([k,w,s])=>{const q=P[k];if(s&&q&&q.name===s.n&&s.a&&!q.alive&&!q.lost){L.push(`${w} ${q.name}은(는) 당신이 떠난 사이 세상을 떠났다.`);bad.push('par');grief+=1;addLog(`출정 중 ${w}를 여의었음을 알았다`);}});
   const sd=(P.sibs||[]).filter(k=>sn.sibs[k.name]===true&&!k.alive&&!k.lost&&!k.warTogether);
   if(sd.length){L.push(`${sd.map(k=>k.name).join(', ')}도 이미 세상을 떠난 뒤였다.`);grief+=1;}
-  const nw=(P.kids||[]).filter(k=>sn.kids[k.name]===undefined&&k.alive);
+  const nw=(P.kids||[]).filter(k=>sn.kids[k.name]===undefined&&k.alive&&!k.adoptive);
   if(nw.length)L.push(`그사이 아이 ${nw.map(k=>k.name).join(', ')}이(가) 태어나 있었다.`);
   const held=(aw.held||[]).length&&sp&&sp.alive&&!sp.lost;
   if(held)L.push(`${sp.name}의 배는 이미 불러 있었고, 곧 아이가 태어날 것이다.`);
@@ -20413,6 +20415,46 @@ function v114Merge(o,dl,f0){
     const r=bc.apply(this,arguments);
     if(o){try{v114Merge(o,dl,f0);}catch(e){}V114.own=null;}
     return r;
+  };
+}
+/* ===== v115: 여성 주인공의 일반 출산 — 임신 당시 배우자를 기록한다 (P2 친부 누락) — 새 모듈 =====
+   - 원인: 일반 임신(015 conceive → v16pregStart → v16birthRun → bear)은 배우자 이름을 어디에도 남기지 않아, 재혼하면 아이의 아버지를 구분할 수 없었다.
+   - 기록: ① 일반 임신이 시작될 때(fa·cx 없음, 여성 주인공 본인의 임신, 배우자 생존) 임신 기록 g.sp = 그 시점 배우자 이름.
+          ② 그 임신의 출산에서 k.father 가 없을 때 아이 k.sp = g.sp.
+   - 하지 않는 것: k.father 를 쓰지 않는다. 첩·약탈혼·포로·친부 불확실(fa 있는 임신)과 늦은 임신, 남성 주인공의 자녀, 입양아는 건드리지 않는다.
+     옛 세이브의 아이·진행 중이던 옛 임신(g.sp 없음)은 비워 둔다(추정해 채우지 않는다). 난수·확률·문구·효과·이벤트 조건 변경 없음.
+   - 새 저장 필드는 g.sp, k.sp 두 개뿐(이름 문자열, k.mother 와 같은 방식). 이름이 같은 두 배우자를 구별하는 식별자는 만들지 않는다(표시는 이름 문자열만 쓴다). */
+const V115={sp:null};
+{
+  const b=v16pregStart;
+  v16pregStart=function(mother,fa,cx){
+    const g=b.apply(this,arguments);
+    try{
+      if(g&&g.kind==='plain'&&!fa&&!cx&&P.female&&mother===P.name&&P.spouse&&P.spouse.alive&&typeof P.spouse.name==='string'&&P.spouse.name)g.sp=P.spouse.name;
+    }catch(e){}
+    return g;
+  };
+}
+{
+  const b=v16birthRun;
+  v16birthRun=function(id){
+    let sp=null;
+    try{
+      const g=(P.gest&&P.gest.id===id)?P.gest:(P.wg||[]).find(x=>x&&x.id===id);
+      if(g&&g.state==='found'&&g.kind==='plain'&&!g.fa&&typeof g.sp==='string'&&g.sp)sp=g.sp;
+    }catch(e){sp=null;}
+    V115.sp=sp;
+    try{return b.apply(this,arguments);}finally{V115.sp=null;}
+  };
+}
+{
+  const b=bear;
+  bear=function(mother,fa){
+    const k=b.apply(this,arguments);
+    try{
+      if(k&&V115.sp&&!fa&&!k.father&&!k.adoptive&&P.female&&mother===P.name)k.sp=V115.sp;
+    }catch(e){}
+    return k;
   };
 }
 </script>
