@@ -2660,6 +2660,7 @@ function childFate(place,local){
   P.flags.orphan=1;P.flags.fatherDead=1;P.flags.conquered=1;P.flags.survivor=1;P.subject=true;
   const kmv=kinMoveSettle(.3); /* 부모·형제 판정이 끝난 뒤 남은 가족(있다면)만. 아래 결과 문장 끝에 붙인다 */
   if(local&&chance(.12)){P.status='free';P.rank=2;fx({fame:6,know:5,wealth:5});noteOnce('child');
+    P.flags.hoelun_ward={y:P.year,age:P.age}; /* 후엘룬 양자 표지(기록만 한다: 효과·문구·확률 불변). v107_war_found 가 이 아이를 다시 거두지 않게 읽는다 */
     return '부모를 잃은 아이로 끌려왔지만, 대칸의 어머니 후엘룬이 거두어 양자로 삼았다. 그 천막에서 글과 말을 배우며 자란다.';}
   if(P.rank>=3){
     P.rank0=Math.max(P.rank0||0,P.rank); /* 인질이 되기 전의 출신 신분(몸값 이벤트 판정용) */
@@ -5823,7 +5824,7 @@ v9run('b_first_ride',2.5,P=>isMg(P)&&P.age>=3&&P.age<=5&&v7nf(P),P=>{
 /* --- orphaned (지문) : 부모가 모두 세상을 떠난 14세 미만. 부모가 죽은 해의 기존 문장과 겹치지 않게 '이듬해 이후'에 한 번.
    소식이 끊긴(실종) 부모는 사망으로 단정하지 않으므로 대상에서 뺀다. --- */
 v9run('b_orphaned',4.0,P=>{
-  if(P.age<1||P.age>=14||P.status==='slave'||P.flags.orphan||P.flags.b_orphaned)return false;
+  if(P.age<1||P.age>=14||P.status==='slave'||P.adopt||P.flags.adoptedBy||P.flags.b_orphaned)return false;
   if(!v11dead(P.father)||!v11dead(P.mother))return false;
   if(!P.flags.b_osince){P.flags.b_osince=P.year;return false;}
   return P.year>P.flags.b_osince;
@@ -9833,6 +9834,17 @@ function sibLine(s){
 }
 /* 여성 주인공 자녀의 친부(임신 당시 배우자, v115): k.father 가 없고 k.sp 가 있을 때만, 배우자가 바뀐 인생(옛 배우자가 있거나 현재 배우자 이름이 다를 때)에서만 표시한다. 옛 세이브의 아이(k.sp 없음)는 추정하지 않고 비워 둔다 */
 const spTag=k=>{if(!k||k.father||typeof k.sp!=='string'||!k.sp||!P.female)return '';if(!((P.exSpouses||[]).length||!P.spouse||P.spouse.name!==k.sp))return '';return ' · 아버지 '+esc(k.sp);};
+/* 계부·계모(v76 P.stepPar, 읽기만): 부모 재혼으로 생긴 새 부모. 친부모 줄은 그대로 두고 그 아래에 따로 보인다. 기록에 있는 것만 쓴다
+   — 이름이 없으면 줄을 만들지 않고, 재혼한 부모(st.k)·재혼 연도(st.y)가 없으면 그 부분만 뺀다. 나이는 재혼 당시 값뿐이라 보이지 않는다. 사망 원인이 없으면 원인을 만들지 않는다. */
+const stepParLine=()=>{
+  const st=P.stepPar;if(!st||typeof st!=='object'||typeof st.name!=='string'||!st.name||typeof st.female!=='boolean')return '';
+  const q=(st.k==='father'||st.k==='mother')&&P[st.k]&&typeof P[st.k].name==='string'&&P[st.k].name?P[st.k]:null;
+  const bits=[];
+  if(q)bits.push((st.k==='mother'?'어머니 ':'아버지 ')+esc(q.name)+'의 재혼 상대');
+  if(typeof st.y==='number')bits.push(st.y+'년 재혼');
+  if(st.alive===false)bits.push('† '+(st.cause?esc(ro(st.cause))+' 사망':'사망'));
+  return `<li><b>${st.female?'계모':'계부'}</b> ${esc(st.name)}${bits.length?` <span class="muted">(${bits.join(' · ')})</span>`:''}</li>`;
+};
 function treeHTML(){return typeof v12kinTree==='function'?v12kinTree(treeHTML0()):treeHTML0();}
 function treeHTML0(){
   const wives=[].concat(P.exSpouses||[],P.spouse?[P.spouse]:[],P.cowives||[]);
@@ -9853,9 +9865,12 @@ function treeHTML0(){
     return `<li>${k.adoptive?(k.female?'양녀':'양자'):(k.female?'딸':'아들')} ${esc(k.name)} <span class="muted">(${k.age}세${k.adoptive&&k.adoptive.bio&&[k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).length?' · 친부모 '+esc([k.adoptive.bio.father,k.adoptive.bio.mother].filter(Boolean).join('·')):''}${k.status==='slave'?' · 노예':(k.status==='free'?' · 자유민':'')}${typeof v52tag==='function'?esc(v52tag(k)):''}${k.father&&k.father.name?' · 아버지 '+esc(k.father.name):''}${k.father&&k.father.uncertain?' · 친부 불확실':''}${spTag(k)}${k.mother&&k.mother!==P.name?' · 어머니 '+esc(k.mother):''}${deadTag(k)}${k.alive&&k.apart==='left'?' · 고향에 남음 · 소식이 끊김':''}${k.alive&&k.warTogether?' · 함께 끌려옴':''}${k.recog?(k.recog.kind==='accepted'?' · 남편이 자녀로 맞음':(k.recog.kind==='cold'?' · 남편이 다르게 대함':' · 남편이 인정하지 않음')):''}${k.apart==='sold'?(k.reun&&k.reun.stage==='met'?' · 다시 만났으나 따로 지냄':' · 헤어져 지냄'):(k.away&&!(k.apart==='left'&&!k.wed)?' · 시댁 부족으로 떠남':(k.wed?' · 혼인':''))})</span>${inner}</li>`;
   }).join('');
   const gcount=P.kids.reduce((s,k)=>s+(k.kids||[]).length,0);
+  /* 후엘룬 양자 표시(읽기 전용): 판정은 128의 v107hoelunInfo. 128은 나중에 로드되므로 그릴 때에만 부르고, 없거나 실패하면 줄을 넣지 않는다 */
+  let hw=null;try{hw=typeof v107hoelunInfo==='function'?v107hoelunInfo(P):null}catch(e){hw=null}
+  const hwLine=hw?`<li><b>후엘룬</b> <span class="muted">— 대칸의 어머니 (${typeof hw.y==='number'?hw.y+'년, ':''}${typeof hw.age==='number'?(hw.age===0?'갓난아이 때':hw.age+'세 때')+' ':''}양자로 거두어짐)</span></li>`:'';
   const a=P.anda;
   return `<div class="tree">
-    <ul class="root">${typeof v12masterHTML==='function'?v12masterHTML():''}<li class="grp">부모<ul>${pline(P.father,P.flags&&P.flags.adoptedBy?'친아버지':'아버지')}${pline(P.mother,halfL.length||(P.flags&&P.flags.adoptedBy)?'친어머니':'어머니')}${P.adopt&&P.adopt.by&&P.adopt.by.name?`<li><b>양육자</b> ${esc(P.adopt.by.name)} <span class="muted">(${P.adopt.by.age!=null?P.adopt.by.age+'세 · ':''}${P.adopt.by.rel==='kin'?'친척':'가문·이웃 어른'}${deadTag(P.adopt.by)})</span></li>`:''}${P.flags&&P.flags.adoptedBy&&P.flags.adoptedBy.by&&P.flags.adoptedBy.by.name?`<li><b>${P.flags.adoptedBy.by.female?'양모':'양부'}</b> ${esc(P.flags.adoptedBy.by.name)} <span class="muted">(${P.flags.adoptedBy.by.age!=null?P.flags.adoptedBy.by.age+'세 · ':''}${esc(P.flags.adoptedBy.house||'')} · ${P.flags.adoptedBy.y}년 입적${deadTag(P.flags.adoptedBy.by)})</span></li>`:''}</ul></li>
+    <ul class="root">${typeof v12masterHTML==='function'?v12masterHTML():''}<li class="grp">부모<ul>${pline(P.father,P.flags&&P.flags.adoptedBy?'친아버지':'아버지')}${pline(P.mother,halfL.length||(P.flags&&P.flags.adoptedBy)?'친어머니':'어머니')}${stepParLine()}${P.adopt&&P.adopt.by&&P.adopt.by.name?`<li><b>양육자</b> ${esc(P.adopt.by.name)} <span class="muted">(${P.adopt.by.age!=null?P.adopt.by.age+'세 · ':''}${P.adopt.by.rel==='kin'?'친척':'가문·이웃 어른'}${P.adopt.by.alive===false?deadTag(P.adopt.by):''})</span></li>`:''}${P.flags&&P.flags.adoptedBy&&P.flags.adoptedBy.by&&P.flags.adoptedBy.by.name?`<li><b>${P.flags.adoptedBy.by.female?'양모':'양부'}</b> ${esc(P.flags.adoptedBy.by.name)} <span class="muted">(${P.flags.adoptedBy.by.age!=null?P.flags.adoptedBy.by.age+'세 · ':''}${esc(P.flags.adoptedBy.house||'')} · ${P.flags.adoptedBy.y}년 입적${deadTag(P.flags.adoptedBy.by)})</span></li>`:''}${hwLine}</ul></li>
     <li class="grp">형제자매 ${P.sibs.filter(s=>!s.hidden&&!s.half&&s.rel!=='step').length}명<ul>${sib||(half||stepH?'':'<li class="muted">없음</li>')}${half}${stepH}</ul></li>
     <li class="grp">나 · <span class="fam">${esc(P.name)}</span> <span class="muted">(${P.female?'여':'남'} ${P.age}세)</span>
       <ul>${a?`<li class="grp2">안다(의형제)<ul><li>${esc(a.name)} <span class="muted">(${a.age}세 · ${esc(triLab(a.tribe))} · ${esc(a.desc)}${a.alive?'':' · † '+esc(ro(a.cause||'병환'))+' 사망'})</span></li></ul></li>`:''}
@@ -19084,6 +19099,16 @@ const v107guardOk=P=>!!(typeof v41Guard==='function'&&v41Guard(P));
 const v107kid=(P,lo,hi)=>P.status==='free'&&!P.dead&&P.age>=lo&&P.age<=hi&&!P.spouse&&!(P.kids&&P.kids.length)&&!P.flags.adoptedBy&&!P.adopt&&!P.lineage&&!P.gest&&!P.flags.v107_child;
 const v107kin=(P,rel)=>{const f=chance(.5);return{name:nameFor(cultureOf(P),f,null),female:f,age:P.age+ri(18,32),rel};};
 const v107ageTxt=a=>a===0?'갓난아이 때':a+'살 때';
+/* 후엘룬 양자 판정(읽기 전용): 표지가 있거나, 표지가 없던 옛 저장본이라면 연표에 남은 기존 결과 문장이 있는 경우. 저장 데이터는 고치지 않는다 */
+/* 연도·나이까지 돌려주는 판정(읽기 전용). 표지가 우선이고, 없으면 연표의 같은 문장 줄(y·a)에서 읽는다. 해당 없으면 null.
+   function 선언이라 호이스팅되며, 앞서 로드되는 058의 가계도 화면이 그릴 때(typeof 확인 후) 부른다 */
+function v107hoelunInfo(P){
+  const w=P&&P.flags&&P.flags.hoelun_ward;
+  if(w)return{y:typeof w.y==='number'?w.y:null,age:typeof w.age==='number'?w.age:null};
+  const r=P&&P.log&&P.log.find(x=>x&&typeof x.t==='string'&&x.t.indexOf('대칸의 어머니 후엘룬이 거두어 양자로 삼았다')>=0);
+  return r?{y:typeof r.y==='number'?r.y:null,age:typeof r.a==='number'?r.a:null}:null;
+}
+const v107hoelun=P=>!!v107hoelunInfo(P);
 
 /* ---------- 1) 맡겨지는 아이(생계 곤란) ---------- */
 v9ask('v107_entrust',0.25,P=>v107kid(P,6,13)&&P.rank<=1&&P.wealth<=3&&!P.flags.orphan&&v107guardOk(P)&&P.year>=1195,P=>{
@@ -19091,7 +19116,11 @@ v9ask('v107_entrust',0.25,P=>v107kid(P,6,13)&&P.rank<=1&&P.wealth<=3&&!P.flags.o
   const h=v107home(P);
   return v7sc('맡겨지는 아이',`살림이 어려운 해가 길어졌다. 부모는 식구를 다 먹이기 어렵다며 밤마다 낮은 목소리로 이야기를 나누었고, 아이 하나를 다른 ${h}에 맡기자는 말이 나왔다. 그 아이가 {me}이(가) 될 수 있다는 것을 {me}은(는) 알아챘다.`,[
     {t:'친척의 '+h+'에 맡겨진다',sub:'부모는 그대로, 한동안 떨어져 산다',fn:()=>{
-      const by=v107kin(P,'kin');P.adopt={by,year:P.year,why:'hardship'};
+      const by=v107kin(P,'kin');
+      /* B-2: 이미 양육자 기록(P.adopt)이 있으면 덮어쓰지 않는다. 난수(v107kin)는 위에서 그대로 쓴다. 연표에는 결과문만 남는다. */
+      if(P.adopt){fx({wit:1});v7gr('social',1.5);
+        return v7RN(`{me}을(를) 다른 ${h}에 맡기자는 말이 오갔으나, 이미 {me}을(를) 돌보는 어른이 있어 새로 맡을 ${h}은 정해지지 않았다. 입 하나를 덜려던 걱정은 그대로 남았고, {me}은(는) 남의 ${h}에서 눈치를 보며 자라는 법을 이어서 배웠다.`,'m_orphan');}
+      P.adopt={by,year:P.year,why:'hardship'};
       addLog(by.name+'의 '+h+'에 맡겨져 지내게 되었다.');fx({wit:1});v7gr('social',1.5);
       return v7RN(`부모는 {me}을(를) 친척 ${by.name}의 ${h}에 맡겼다. 입 하나가 줄어든 살림은 조금 숨을 돌렸고, {me}은(는) 남의 ${h}에서 눈치를 보며 자라는 법을 배웠다.`,'m_orphan');}},
     {t:'자식 없는 집안의 양자로 들어간다',sub:'새 집안의 이름으로 살지만 친부모의 이름은 남는다',fn:()=>{
@@ -19120,7 +19149,10 @@ v9ask('v107_sold',0.12,P=>v107kid(P,7,13)&&P.rank<=1&&P.wealth<=3&&!P.flags.orph
         return v7RN('{me}이(가) 매달려 울자 부모는 한참을 말없이 앉아 있다가 끝내 아이를 보내지 않기로 했다. 그 겨울은 유난히 길고 배고팠다.');}
       return sell('매달려 보았으나 소용이 없었다. ');}},
     {t:'이웃의 어른에게 사정을 말해 본다',sub:'누가 대신 맡아 줄지도 모른다',fn:()=>{
-      if(v7roll(.35)){const by=v107kin(P,'elder');P.adopt={by,year:P.year,why:'hardship'};
+      if(v7roll(.35)){const by=v107kin(P,'elder');
+        /* B-2: 이미 양육자 기록이 있으면 덮어쓰지 않는다(수치 변화 없음, 연표에는 결과문만 남는다) */
+        if(P.adopt){fx({wit:1});return v7RN('이웃의 어른이 사정을 듣고 나서 주었고, {me}은(는) 남의 손에 팔려 가지 않았다. 이미 {me}을(를) 돌보는 어른이 있었으므로 맡을 사람이 새로 정해지지는 않았다.','m_orphan');}
+        P.adopt={by,year:P.year,why:'hardship'};
         addLog(by.name+'의 '+v107home(P)+'에 맡겨져 지내게 되었다.');fx({wit:1});
         return v7RN(`이웃의 어른 ${by.name}이(가) 사정을 듣고 {me}을(를) 대신 맡겠다고 나섰다. 부모는 값을 받지는 못했으나 아이를 남의 손에 팔지 않고 넘길 수 있었다.`,'m_orphan');}
       return sell('이웃에 사정을 말해 보았으나 나서는 이가 없었다. ');}}
@@ -19129,6 +19161,7 @@ v9ask('v107_sold',0.12,P=>v107kid(P,7,13)&&P.rank<=1&&P.wealth<=3&&!P.flags.orph
 
 /* ---------- 3) 전란 뒤에 거두어진 아이(자유민으로 남은 경우만) ---------- */
 v9ask('v107_war_found',0.6,P=>v107kid(P,4,13)&&!!P.flags.conquered&&!!P.flags.survivor&&P.rank<3,P=>{
+  if(v107hoelun(P))return null; /* 후보 조건·가중치는 그대로 두고, 이미 후엘룬에게 거두어진 아이는 장면 생성 단계에서만 건너뛴다(표지·v107_child·기록을 남기지 않는다) */
   P.flags.v107_child=1;
   const h=v107home(P);
   return v7sc('전란 뒤에 거두어진 아이','전란이 휩쓸고 간 자리에 부모를 잃은 {me}이(가) 홀로 남아 있었다. 지나던 군인이 아이를 발견하고 걸음을 멈추었다.',[
@@ -19137,7 +19170,11 @@ v9ask('v107_war_found',0.6,P=>v107kid(P,4,13)&&!!P.flags.conquered&&!!P.flags.su
       addLog(`${a.house}에 거두어져 양자로 입적되었다.`);fx({wealth:1,wit:1});
       return v7RN(`군인은 {me}을(를) 자신의 ${h}으로 데려가 아내와 의논한 끝에 양자로 들이기로 했다. ${v41Role(a)} ${a.by.name}은(는) 아이의 친부모 이름을 아는 대로 적어 두었고, 본래 출신은 기록에 그대로 남았다.`,'m_orphan');}},
     {t:'근처 이웃 어른의 보살핌을 받는다',sub:'입적은 아니고 양육자가 정해진다',fn:()=>{
-      const by=v107kin(P,'elder');P.adopt={by,year:P.year,why:'orphan'};
+      const by=v107kin(P,'elder');
+      /* B-2: 이미 양육자 기록이 있으면 덮어쓰지 않는다(효과 wit +1 은 그대로, 연표에는 결과문만 남는다) */
+      if(P.adopt){fx({wit:1});
+        return v7RN('근처의 어른이 아이를 살펴 주겠다고 나섰다. 피를 나눈 사이는 아니었으나 문 앞에 서 있던 아이를 내치지는 않았다. 이미 {me}을(를) 돌보는 어른이 있었으므로 양육자는 달라지지 않았다.','m_orphan');}
+      P.adopt={by,year:P.year,why:'orphan'};
       addLog(by.name+'의 보살핌을 받으며 자라게 되었다.');fx({wit:1});
       return v7RN(`근처의 어른 ${by.name}이(가) 아이를 맡겠다고 나섰다. 피를 나눈 사이는 아니었으나 문 앞에 서 있던 아이를 내치지는 않았다.`,'m_orphan');}},
     {t:'혼자서 버텨 본다',sub:'누구의 손에도 맡겨지지 않는다',fn:()=>{
@@ -20455,6 +20492,46 @@ const V115={sp:null};
       if(k&&V115.sp&&!fa&&!k.father&&!k.adoptive&&P.female&&mother===P.name)k.sp=V115.sp;
     }catch(e){}
     return k;
+  };
+}
+/* ===== v116: 후엘룬 양자 엔딩 회고 한 줄 — 새 모듈(130~134 회고 래퍼보다 나중에 실행). 기존 v98 회고의 문장·순서·우선순위·V98_MAX 는 바꾸지 않는다 ===== */
+/* - v98Recall 을 맨 바깥에서 감싸, 후엘룬에게 거두어진 생애에만 독립된 회고 한 줄을 더한다(줄 수 한도 밖 — 해당 생애는 최대 4줄). 그 외 생애는 결과가 그대로다.
+   - 읽기만 한다: 판정·연도·나이는 128의 v107hoelunInfo(P) (새 저장은 P.flags.hoelun_ward, 옛 저장은 연표의 같은 결과 문장). 새 저장 필드·난수·이벤트가 없다.
+   - 서술은 후엘룬에게 거두어져 양자가 되었다는 사실뿐이다. 후원·만남·지위·혈통·상속·부모 상실·성장지·이후 삶과의 인과는 쓰지 않는다.
+   - 배치: 기본은 본인의 입적·양육자 기록이 있고 맨 앞 줄이 v98Adopt 회고이면 그 바로 뒤, 아니면 맨 앞. 기록 연도(adoptedBy.y·P.adopt.year·v107_sold.y)가 모두 후엘룬 연도보다 이르면 뒤, 모두 늦으면 앞(같은 해·연도 누락·혼재는 기본값 유지). 이미 같은 줄이 있으면 다시 넣지 않는다. */
+{
+  const r0=v98Recall;
+  v98Recall=function(P){
+    const out=r0.apply(this,arguments);
+    try{
+      if(!P||!Array.isArray(out))return out;
+      const i=typeof v107hoelunInfo==='function'?v107hoelunInfo(P):null;
+      if(!i)return out;
+      const w=typeof i.age==='number'?(i.age===0?'갓난아이 때':i.age+'살 때'):(typeof i.y==='number'?i.y+'년':'');
+      const line=v98jf((w?w+' ':'')+'대칸의 어머니 후엘룬에게 거두어져 양자가 되었다.');
+      if(out.indexOf(line)>=0)return out;
+      /* '입적 회고'는 본인의 입적(adoptedBy)·양육자(P.adopt) 기록에서 나온 맨 앞 줄만이다. 본인이 아이를 들인 기록 같은 다른 문장만 있으면 입적 회고가 아니므로 맨 앞에 둔다 */
+      const f=P.flags||{};
+      const own=!!((f.adoptedBy&&f.adoptedBy.by&&f.adoptedBy.by.name)||(P.adopt&&P.adopt.by&&P.adopt.by.name));
+      const ad=v98jf(v98Adopt(P)||'');
+      const first=!!ad&&out[0]===ad; /* 맨 앞 줄이 입적·양육·매각 등을 한 줄로 묶은 v98Adopt 회고인가 */
+      let after=own&&first; /* 현재 배치(기본값): 본인의 입적·양육자 기록이 있으면 그 줄 뒤, 아니면 맨 앞 */
+      /* 사건 순서 보강: 기록 연도와 후엘룬 연도를 비교한다. 줄 안의 문장은 나누지 않고 그 줄의 앞/뒤만 고른다.
+         모든 기록이 더 이르면 뒤, 모두 더 늦으면 앞. 같은 해·연도 누락(숫자 아님)·이른 것과 늦은 것이 섞인 경우는 선후를 확정할 수 없어 기본값을 유지한다.
+         본인이 아이를 들인 기록(kids[].adoptive)은 본인의 입적 경험이 아니므로 비교 대상이 아니다 */
+      if(first&&typeof i.y==='number'){
+        const ys=[];let ok=true;
+        if(f.adoptedBy&&f.adoptedBy.by&&f.adoptedBy.by.name){if(typeof f.adoptedBy.y==='number')ys.push(f.adoptedBy.y);else ok=false;}
+        if(P.adopt&&P.adopt.by&&P.adopt.by.name){if(typeof P.adopt.year==='number')ys.push(P.adopt.year);else ok=false;}
+        if(f.v107_sold&&typeof f.v107_sold.y==='number')ys.push(f.v107_sold.y);
+        if(ok&&ys.length){
+          if(ys.every(y=>y<i.y))after=true;
+          else if(ys.every(y=>y>i.y))after=false;
+        }
+      }
+      out.splice(after?1:0,0,line);
+    }catch(e){}
+    return out;
   };
 }
 </script>
