@@ -20534,4 +20534,230 @@ const V115={sp:null};
     return out;
   };
 }
+/* ===== v117: 서자 출생 1단계 — 정실이 아닌 어머니에게서 태어난 출생의 표시 전용 표식 — 새 모듈(138 뒤, tail 앞). 기존 출생 결과·난수·저장 구조·이벤트·확률은 바꾸지 않는다 ===== */
+/* - 표식: P.flags.bornSecond=1 (새 최상위 저장 필드 없음). 표식이 없으면 일반 출생(옛 저장 포함).
+   - 지정: newLife()가 만든 출생을 읽기만 해서 정한다. 후보 = 이복형제(half:true)가 있는 출생 − 황금씨족(P.lineage) ∩ v9poly 통과. 후보 중 20%.
+       결정은 출생 값(출생 연도·이름·성별·부모 이름·나이·부족·지역·정치체·형제 목록)으로 만든 결정적 해시(FNV-1a) — Math.random·ri·chance 등 난수를 쓰지 않는다.
+       (이름+출생연도만으로는 3,000건 중 78쌍이 겹쳐 출생 값 전체를 입력으로 쓴다.)
+   - 효과: 상속·혼인·직업·능력치·가족관계 계산에는 아무 효과가 없다(표식을 읽는 곳은 이 파일의 표시 래퍼뿐).
+   - 표시(저장값은 그대로, 그릴 때만):
+       ① 출생 화면: 어머니 줄 아래에 「출생」 줄. 어머니 직업 문자열의 끝말(안주인/부인)을 「여인」으로 바꿔 그린다(그리는 동안만 바꾸고 finally 에서 복원).
+       ② 가계도·엔딩의 남은 가계도: 같은 방식으로 어머니 직업 끝말만 바꿔 그린다. 입양 가족(양부모) 줄은 다른 데이터라 그대로다.
+       ③ 연표 탭·엔딩 「삶의 연표」: P.log 에는 기록하지 않고, 그려진 HTML 에만 한 줄을 끼운다(기록 건수는 실제 P.log 건수 그대로, c_memories 에 영향 없음).
+       ④ 엔딩 회고: v98Recall 결과 맨 앞에 한 줄(기존 회고 문장은 그대로, 줄 수 한도 밖). */
+const V117_TXT='정실이 아닌 어머니에게서 태어났다.';
+const V117_RECALL=V117_TXT+' 아버지의 다른 부인 쪽에도 자식들이 있었다.';
+const v117on=Q=>!!(Q&&Q.flags&&Q.flags.bornSecond===1);
+function v117hash(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h>>>0;}
+function v117key(Q){
+  return [Q.born,Q.name,Q.female?1:0,Q.father&&Q.father.name,Q.mother&&Q.mother.name,Q.father&&Q.father.age,Q.mother&&Q.mother.age,Q.tribe,Q.region,Q.pol,
+    (Q.sibs||[]).map(x=>x.name+':'+x.age+':'+(x.half?1:0)).join(',')].join('|');
+}
+function v117cand(Q){
+  return !!(Q&&Q.father&&Q.mother&&Array.isArray(Q.sibs)&&Q.sibs.some(x=>x&&x.half)&&!Q.lineage&&typeof v9poly==='function'&&v9poly(Q));
+}
+
+/* 지정: 새 출생에만. 이미 만든 값을 읽고 마커 하나만 단다. */
+{
+  const r0=newLife;
+  newLife=function(){
+    const q=r0.apply(this,arguments);
+    try{
+      if(q&&q.flags&&v117cand(q)&&v117hash(v117key(q))%100<20)q.flags.bornSecond=1;
+    }catch(e){}
+    return q;
+  };
+}
+
+/* 어머니 직업 끝말 치환: 그리는 동안만(저장값은 finally 에서 복원) */
+const v117swap=fn=>function(){
+  const q=P;
+  if(!v117on(q)||!q.mother||typeof q.mother.job!=='string')return fn.apply(this,arguments);
+  const m=q.mother,j=m.job,d=j.replace(/(안주인|부인)$/,'여인');
+  if(d===j)return fn.apply(this,arguments);
+  m.job=d;
+  try{return fn.apply(this,arguments);}finally{m.job=j;}
+};
+
+/* ① 출생 화면 */
+{
+  const r0=showBirth;
+  showBirth=v117swap(function(){
+    const out=r0.apply(this,arguments);
+    try{
+      if(v117on(P)&&typeof app!=='undefined'&&app&&typeof app.innerHTML==='string'&&app.innerHTML.indexOf('<i>출생</i>')<0){
+        const h=app.innerHTML,n=h.replace(/(<div class="r"><i>어머니<\/i>[\s\S]*?<\/div>)/,m=>m+'\n    <div class="r"><i>출생</i><span>'+esc(V117_TXT)+'</span></div>');
+        if(n!==h)app.innerHTML=n;
+      }
+    }catch(e){}
+    return out;
+  });
+}
+
+/* ② 가계도(연표 탭과 별개 호출) */
+treeHTML=v117swap(treeHTML);
+
+/* ③ 연표 탭: 그려진 HTML 에만 한 줄 */
+{
+  const r0=pboxHTML;
+  pboxHTML=function(){
+    const out=r0.apply(this,arguments);
+    try{
+      if(!v117on(P)||V.tab!=='log'||typeof out!=='string'||out.indexOf(V117_TXT)>=0)return out;
+      const row='<div><b>0세 · '+P.born+'</b><span>'+esc(V117_TXT)+'</span></div>';
+      if(out.indexOf('<span class="muted">아직 기록이 없다.</span>')>=0)return out.replace('<span class="muted">아직 기록이 없다.</span>',row);
+      const i=out.lastIndexOf('</div>');
+      return i<0?out:out.slice(0,i)+row+out.slice(i);
+    }catch(e){return out;}
+  };
+}
+
+/* ②+③ 엔딩: 남은 가계도의 어머니 직업, 삶의 연표 한 줄(오래된 순이라 맨 위) */
+{
+  const r0=showEnding;
+  showEnding=v117swap(function(){
+    const out=r0.apply(this,arguments);
+    try{
+      if(v117on(P)&&typeof app!=='undefined'&&app&&typeof app.innerHTML==='string'&&app.innerHTML.indexOf('<details class="tlbox"')>=0){
+        const row='<div><b>'+P.born+'년</b><span>'+esc(V117_TXT)+'</span></div>';
+        const h=app.innerHTML,n=h.replace(/(<details class="tlbox"[\s\S]*?<div class="tl">)/,m=>m+row);
+        if(n!==h)app.innerHTML=n;
+      }
+    }catch(e){}
+    return out;
+  });
+}
+
+/* ④ 엔딩 회고: 맨 앞에 한 줄(후엘룬 회고 등 기존 줄은 그대로) */
+{
+  const r0=v98Recall;
+  v98Recall=function(Q){
+    const out=r0.apply(this,arguments);
+    try{
+      if(Array.isArray(out)&&v117on(Q)){
+        const l=v98jf(V117_RECALL);
+        if(out.indexOf(l)<0)out.unshift(l);
+      }
+    }catch(e){}
+    return out;
+  };
+}
+/* ===== v118: 서자 출생 2A — 첫 가족 이벤트 「형제들 사이에서 자신의 자리」 — 새 모듈(139 뒤, tail 앞). 기존 소스는 고치지 않는다. =====
+   - 대상: P.flags.bornSecond===1 인 삶만(표식이 없으면 이 이벤트는 등록만 되어 있고 조건에서 항상 거짓).
+   - 조건: 나이 8~12세, 자유 상태(P.status==='free'), 진행 중인 임신 없음, 아직 이 이벤트가 없었음(v9ask once → P.done['v9_v118_place']),
+       손위 이복 형제가 한 명 이상: s.half && s.rel!=='step' && !s.adoptive && s.older && sibReach(s).
+   - 가중치 1.0. 일반 이벤트는 한 해에 하나만 뽑히므로 조건이 맞는 해의 후보가 하나 늘 뿐이다(마커 없는 삶은 조건이 거짓이라 후보에서 빠진다).
+   - 장면 A(거리감)/B(협력)/C(경쟁)은 형제 이름·형제 출생연도·본인 출생연도·이름으로 만든 결정적 해시로 고른다(난수 사용 없음).
+       대상 형제는 조건을 만족하는 형제 중 가장 나이 많은 한 명(동률이면 목록 앞쪽). 난수·R()·Math.random 을 부르지 않는다.
+   - 효과: 선택에 따라 해당 형제의 P.sibs[].bond 만 clamp 로 바꾼다. 능력치·신분·상속·재산·혼인 조건은 건드리지 않는다.
+   - 결과문: bond 가 55 이상이면 좋음, 35 이하이면 나쁨, 그 사이는 중간(선택 직전 bond 기준).
+   - 문구에는 어느 형제의 어머니가 누구인지 단정하지 않는다("어머니가 다른"까지만). */
+function v118elig(Q){
+  return !!(Q&&Q.flags&&Q.flags.bornSecond===1&&Q.age>=8&&Q.age<=12&&Q.status==='free'&&!Q.dead&&
+    !Q.gest&&Array.isArray(Q.sibs)&&v118cands(Q).length>0);
+}
+function v118cands(Q){
+  return (Q.sibs||[]).filter(s=>s&&s.half&&s.rel!=='step'&&!s.adoptive&&s.older&&sibReach(s));
+}
+function v118pickSib(Q){
+  const c=v118cands(Q);let b=c[0];
+  for(let i=1;i<c.length;i++)if(c[i].age>b.age)b=c[i];
+  return b;
+}
+function v118variant(Q,s){
+  return v117hash(['v118',s.name,Q.year-s.age,Q.born,Q.name].join('|'))%3;
+}
+const v118tier=s=>(s.bond>=55?'good':(s.bond<=35?'bad':'mid'));
+v9ask('v118_place',1,P=>v118elig(P),P=>{
+  const s=v118pickSib(P);if(!s)return null;
+  const w=sibWord(s),n=s.name,v=v118variant(P,s);
+  let tr='mid'; /* 선택을 누른 시점(바꾸기 전)의 bond 로 좋음/중간/나쁨을 정한다. 각 선택은 bd() 를 먼저 부른다 */
+  const bd=d=>{tr=v118tier(s);s.bond=clamp((typeof s.bond==='number'?s.bond:45)+d);};
+  const pk=m=>m[tr];
+  let text,opts;
+  if(v===0){
+    text=`집안 어른들이 모인 날, 아이들도 한자리에 앉았다. {me}은(는) 어머니가 다른 ${w} ${n}와(과) 같은 아버지를 두었지만, 한자리에 앉으면 이야기가 선뜻 이어지지 않는다. ${n}은(는) 이쪽을 한 번 쳐다보고는 시선을 거두었다. 다른 아이들도 두 사람 사이의 거리를 말없이 살피고 있다.`;
+    opts=[
+      {t:'먼저 말을 건넨다',sub:'어색함을 풀어 본다',fn:()=>{bd(6);return `{me}은(는) 용기를 내어 ${n}에게 먼저 말을 걸었다.`+pk({good:` ${n}은(는) 반가운 얼굴로 자리를 내주었고, 둘은 한참 이야기를 나누었다.`,mid:` ${n}은(는) 잠깐 놀란 듯했으나 짧게 대답했다. 어색함이 조금 풀렸다.`,bad:` ${n}은(는) 짧게 고개만 끄덕이고 시선을 돌렸다. 그래도 말을 건넨 일이 완전히 헛되지는 않았다고 생각하기로 했다.`});}},
+      {t:'자리를 지키며 상대가 다가오기를 기다린다',sub:'서두르지 않는다',fn:()=>{bd(2);return '{me}은(는) 서두르지 않고 제 자리를 지켰다.'+pk({good:` 얼마 뒤 ${n}이(가) 먼저 다가와 곁에 앉았다.`,mid:` 얼마 뒤 ${n}이(가) 힐끔 이쪽을 보고는 작게 한마디를 건넸다.`,bad:` ${n}은(는) 끝내 다가오지 않았다. 그래도 같은 자리에 오래 앉아 있었다는 사실이 둘 사이에 조금은 남았다.`});}},
+      {t:'어머니 곁에 조용히 머문다',sub:'거리를 그대로 둔다',fn:()=>{bd(-3);return '{me}은(는) 어머니 곁에서 조용히 자리를 지켰다.'+pk({good:` ${n}이(가) 그쪽을 여러 번 돌아보았다. 다음에는 먼저 말을 걸어 볼 수 있을 것 같다.`,mid:` ${n}와(과)는 그날 한마디도 나누지 못했다.`,bad:` ${n}은(는) 이쪽을 돌아보지 않았다. 두 사람 사이의 거리는 그대로 굳어졌다.`});}}
+    ];
+  }else if(v===1){
+    text=`집안 어른이 {me}와(과) 어머니가 다른 ${w} ${n}에게 함께 해야 할 일을 맡겼다. 같은 아버지의 아이이지만 둘이 같은 일을 맡은 것은 처음이다. 혼자 하기엔 버거운 일이고, 어른들은 두 사람이 어떻게 해내는지 지켜보고 있다.`;
+    opts=[
+      {t:`${n}의 방식을 먼저 따르며 돕는다`,sub:'손발을 맞춘다',fn:()=>{bd(6);return `{me}은(는) ${n}의 방식을 따르며 곁에서 일을 거들었다.`+pk({good:' 손발이 잘 맞아 일은 일찍 끝났고, 둘은 웃으며 돌아왔다.',mid:` 서툰 부분도 있었지만 일은 무사히 끝났다. 돌아오는 길에 ${n}이(가) 한마디 칭찬을 건넸다.`,bad:` ${n}은(는) 말수가 적었지만 일을 끝낼 때까지 자리를 지켰다. 그것만으로도 처음보다는 가까워진 느낌이었다.`});}},
+      {t:'서로 맡을 몫을 나눈다',sub:'역할을 정한다',fn:()=>{bd(4);return '{me}은(는) 일을 나누어 맡자고 말했다.'+pk({good:` ${n}이(가) 선뜻 고개를 끄덕였다. 서로 자기 몫을 해내자 일이 수월했다.`,mid:` ${n}은(는) 잠시 생각하다 받아들였다. 몫을 두고 사소한 이견이 있었지만 큰 다툼은 없었다.`,bad:` ${n}은(는) 마지못해 응했다. 일은 끝났으나 돌아오는 길은 말이 없었다.`});}},
+      {t:'맡은 일만 해내고 물러난다',sub:'일에만 집중한다',fn:()=>{bd(-1);return '{me}은(는) 맡은 몫만 해내고 한발 물러섰다.'+pk({good:` ${n}이(가) 아쉬운 얼굴로 다음에는 같이 해 보자고 말했다.`,mid:' 일은 무사히 끝났다. 두 사람은 별다른 말 없이 헤어졌다.',bad:` ${n}은(는) 별말 없이 돌아섰다. 함께한 일이었는데도 서로 남이었다는 느낌만 남았다.`});}}
+    ];
+  }else{
+    text=`아이들이 모여 누가 더 잘하는지 겨루게 되었다. 어머니가 다른 ${w} ${n}도 나섰고, 어른들의 눈길이 {me}와(과) ${n} 사이를 오간다. 이긴다고 무엇이 달라지는지는 알 수 없지만, 지고 싶지는 않다.`;
+    opts=[
+      {t:`${n}와(과) 정면으로 겨룬다`,sub:'실력을 보인다',fn:()=>{bd(-2);return `{me}은(는) ${n}와(과) 정면으로 맞붙었다.`+pk({good:' 접전이었고, 끝난 뒤 둘은 서로의 어깨를 두드렸다. 어른들도 두 사람을 오래 바라보았다.',mid:' 승부는 근소하게 갈렸고, 두 사람 모두 숨을 몰아쉬며 서로를 다시 보게 되었다.',bad:` 승부가 끝난 뒤에도 ${n}은(는) 한동안 시선을 피했다. 어른들의 눈길이 오래 남았다.`});}},
+      {t:'이기고 지는 것보다 끝까지 해낸다',sub:'자기 몫에 집중한다',fn:()=>{bd(1);return '{me}은(는) 상대보다 자기 몫을 끝까지 해내는 데 집중했다.'+pk({good:` 결과와 상관없이 ${n}이(가) 먼저 다가와 잘했다고 말해 주었다.`,mid:' 순위는 중간쯤이었으나 어른 몇이 끝까지 해낸 것을 눈여겨보았다.',bad:` ${n}은(는) 눈길을 주지 않았고, 승부의 열기만 남은 채 끝났다.`});}},
+      {t:`겨루기 전에 ${n}에게 인사를 건넨다`,sub:'경쟁이지만 존중한다',fn:()=>{bd(4);return `{me}은(는) 겨루기에 앞서 ${n}에게 먼저 인사를 건넸다.`+pk({good:` ${n}도 웃으며 받았고, 승부는 치열했으나 끝난 뒤 둘은 나란히 돌아갔다.`,mid:` ${n}은(는) 의외라는 듯 고개를 끄덕였다. 승부는 승부대로 했다.`,bad:` ${n}은(는) 인사를 받는 둥 마는 둥 했다. 그래도 겨루는 내내 이전보다 눈이 덜 날카로웠다.`});}}
+    ];
+  }
+  return kinScene(s,v7sc('형제들 사이에서 자신의 자리',text,opts,'형제'));
+},{once:1});
+/* ===== v119: 서자 출생 2A 후속 — 서자 + 아버지 생존 + 어머니 사망일 때 「홀로 남은 아버지」 계열 차단 — 새 모듈(140 뒤, tail 앞). 095 는 고치지 않는다. =====
+   - 문제: 서자의 아버지에게는 이미 다른 부인이 있는데, 어머니가 먼저 사망하면 v76(095)의 prSurv 가 「아버지만 홀로 남음」으로 판정해
+       pr_alone(홀로 남은 아버지) → pr_remarry(아버지의 재혼) → pr_step_* 와 v108_step_* 연쇄와 일상 지문 pr_alone_line 이 나왔다.
+   - 방법: 원본 prSurv 를 보존하고, 아래 네 조건이 모두 맞을 때만 null 을 돌려준다(prSurv 호출처는 모두 095 안: pr_alone, pr_remarry, pr_step_meet(null 허용), pr_alone_line, pr_far_news).
+       ① P.flags.bornSecond===1  ② 원본 결과가 있음  ③ 결과의 k==='father'  ④ P.flags.pRem 도 P.stepPar 도 없음(이미 시작된 재혼 기록은 그대로 이어 간다).
+   - 어머니만 남은 경우·부모 모두 생존·일반 출생(표식 없음)은 원본 결과를 그대로 돌려준다. 기록을 만들거나 지우지 않고 저장 필드도 없다.
+   - 난수 흐름: 위 조건의 서자 생애에서만 일상 지문 풀 후보와 이벤트 후보가 달라져 어머니 사망 이후의 추첨 결과가 바뀐다(예상된 부작용). */
+{
+  const r0=prSurv;
+  prSurv=function(Q){
+    const sv=r0.apply(this,arguments);
+    if(sv&&sv.k==='father'&&Q&&Q.flags&&Q.flags.bornSecond===1&&!Q.flags.pRem&&!Q.stepPar)return null;
+    return sv;
+  };
+}
+/* ===== v120: babyOrphan 회고 문구 개선 — 새 모듈(141 뒤, tail 앞). 015 는 고치지 않는다. =====
+   - 문제: babyOrphan()(015)이 한쪽 부모만 잃는데도 「…친척의 손에 맡겨졌다」고 기록한다(남은 부모가 있고, 양육자 데이터도 만들지 않음).
+   - 방법: recapLine(015, 이 문장을 만드는 유일한 호출 지점은 babyOrphan)을 감싸, 정확히 아래 한 문장이 들어올 때만 승인된 문구로 바꿔 넘긴다.
+       기존: 「아이는 이해하지 못한 채 친척의 손에 맡겨졌다.」
+       변경: 「아이는 아직 그 뜻을 다 알지 못한 채, 남은 가족의 보살핌 속에서 자랐다.」
+   - 문자열 치환만 한다: 난수 호출 없음, 상태·플래그·재산·부모 사망 판정·P.adopt 변경 없음. 서자 표식과 무관하게 모두 같은 문구.
+   - 다른 문장은 그대로 통과한다(문자열에 위 문장이 없으면 원본에 인자를 그대로 넘김). */
+{
+  const r0=recapLine;
+  const OLD='아이는 이해하지 못한 채 친척의 손에 맡겨졌다.';
+  const NEW='아이는 아직 그 뜻을 다 알지 못한 채, 남은 가족의 보살핌 속에서 자랐다.';
+  recapLine=function(t){
+    if(typeof t==='string'&&t.indexOf(OLD)>=0)t=t.split(OLD).join(NEW);
+    return r0.call(this,t);
+  };
+}
+/* ===== v121: 인연 탭 혼인한 친구의 배우자 상태 표시 보정 — 새 모듈(142 뒤, tail 앞). 014·058 은 고치지 않는다. =====
+   원인: 친구 항목(P.ties)은 혼인한 뒤 alive 만 배우자에게서 복사하고 lost·cause 는 복사하지 않는다. 그런데 친구 목록은 그 항목 자체로 deadTag 를 불러,
+   포로·실종 배우자도 「† 병환으로 사망」, 실제 사망도 원인이 「병환」으로 보였다.
+   처리: deadTag 를 감싼다. 인자가 혼인한 관계 항목(kind 가 TIE_KINDS, wed 있음, alive===false)이고 tiePartner 로 배우자 기록을 찾았으며
+   그 기록이 alive===false 이면, 배우자 기록으로 원래 deadTag 를 부른다(연인 목록 loverPart 가 이미 쓰는 판정과 같다).
+   그 밖의 모든 경우는 원래 deadTag 를 그대로 부른다. 표시 문자열만 바뀌며 상태·저장·난수·이벤트는 읽지도 쓰지도 않는다. */
+{
+  const d0=deadTag;
+  deadTag=function(x){
+    try{
+      if(x&&typeof x==='object'&&TIE_KINDS.includes(x.kind)&&x.wed&&x.alive===false){
+        const pt=tiePartner(P,x);
+        if(pt&&pt.alive===false)return d0.call(this,pt);
+      }
+    }catch(e){}
+    return d0.apply(this,arguments);
+  };
+}
+/* ===== v122: 포로 후 사망 문구 개선 — 새 모듈(143 뒤, tail 앞). 022·058 은 고치지 않는다. =====
+   원인: 포로 후일담의 사망 원인이 명사가 아니라 문장('포로로 끌려간 뒤 세상을 떠났다')으로 저장되어, deadTag 가 ro()와 ' 사망'을 붙이면 「…세상을 떠났다로 사망」이 된다.
+   처리: deadTag 를 한 번 더 감싼다. 원래 결과가 문자열이고 정확히 그 구절을 포함할 때만 「† 포로로 끌려간 뒤 사망」으로 바꾼다. 그 밖의 결과는 그대로 돌려준다.
+   원인 데이터·사망 처리·포로 후일담은 건드리지 않으며, 저장된 옛 세이브도 표시 단계에서 새 문구로 보인다. */
+{
+  const d1=deadTag;
+  const OLD='† 포로로 끌려간 뒤 세상을 떠났다로 사망',NEW='† 포로로 끌려간 뒤 사망';
+  deadTag=function(){
+    const r=d1.apply(this,arguments);
+    return (typeof r==='string'&&r.indexOf(OLD)>=0)?r.split(OLD).join(NEW):r;
+  };
+}
 </script>
