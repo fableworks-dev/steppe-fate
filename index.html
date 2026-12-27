@@ -1345,11 +1345,13 @@ function v105stable(){
   if(P.wealth<15)return false;                                                     /* 생계 곤란 */
   return P.rank>=3||P.wealth>=50;                                                  /* 상류층 */
 }
-function causeFor(age,female){
-  if(age<10){const c=R(CAUSE.child);return c==='굶주림'&&v105stable()?'열병':c;}
-  if(age>=60)return R(CAUSE.old);
-  if(female&&age>=16&&age<=40&&chance(.3))return '난산';
-  const c=R(CAUSE.adult);return c==='굶주림'&&v105stable()?'오랜 병환':c;
+function causeFor(age,female,rnd){
+  /* rnd(선택): 0~1 난수 함수. 없으면 기존과 똑같이 게임 난수(R·chance)를 쓴다(v124: 새 부모 사망이 게임 난수 흐름을 쓰지 않도록) */
+  const rf=typeof rnd==='function'?rnd:null,Rp=a=>rf?a[Math.floor(rf()*a.length)]:R(a),ch=p=>rf?rf()<p:chance(p);
+  if(age<10){const c=Rp(CAUSE.child);return c==='굶주림'&&v105stable()?'열병':c;}
+  if(age>=60)return Rp(CAUSE.old);
+  if(female&&age>=16&&age<=40&&ch(.3))return '난산';
+  const c=Rp(CAUSE.adult);return c==='굶주림'&&v105stable()?'오랜 병환':c;
 }
 /* 출신 표기 */
 function originLabel(P){
@@ -9842,7 +9844,7 @@ const stepParLine=()=>{
   const bits=[];
   if(q)bits.push((st.k==='mother'?'어머니 ':'아버지 ')+esc(q.name)+'의 재혼 상대');
   if(typeof st.y==='number')bits.push(st.y+'년 재혼');
-  if(st.alive===false)bits.push('† '+(st.cause?esc(ro(st.cause))+' 사망':'사망'));
+  if(st.alive===false)bits.push('† '+(typeof st.diedYear==='number'?st.diedYear+'년 ':'')+(st.cause?esc(ro(st.cause))+' 사망':'사망'));
   return `<li><b>${st.female?'계모':'계부'}</b> ${esc(st.name)}${bits.length?` <span class="muted">(${bits.join(' · ')})</span>`:''}</li>`;
 };
 function treeHTML(){return typeof v12kinTree==='function'?v12kinTree(treeHTML0()):treeHTML0();}
@@ -10399,6 +10401,14 @@ title();
    - 확인 여부: localStorage 'tengri_updlog_seen'(기존 저장 키와 별도)에 마지막으로 확인한 기록의 id를 저장한다.
      id 가 그보다 큰 기록이 있으면 NEW 를 보여 준다. 저장소를 못 쓰는 환경에서는 새로고침 전까지만 유지된다. */
 const UPDATE_LOG=[
+  {id:'2026/12/26',date:'2026/12/26',title:'12/26 업데이트',sections:[
+    {h:'새로운 콘텐츠',items:[
+      '정실이 아닌 어머니에게서 태어난 삶과 형제들 사이에서의 자리',
+      '새 부모의 노년과 죽음',
+      '새 부모의 병환',
+      '집안에서의 자리'
+    ]}
+  ]},
   {id:'2026/12/18',date:'2026/12/18',title:'12/18 업데이트',sections:[
     {h:'새로운 콘텐츠',items:[
       '자녀의 성장과 독립, 먼저 떠난 자녀를 돌아보는 결말 회고 확장',
@@ -20760,4 +20770,158 @@ v9ask('v118_place',1,P=>v118elig(P),P=>{
     return (typeof r==='string'&&r.indexOf(OLD)>=0)?r.split(OLD).join(NEW):r;
   };
 }
+/* ===== v123: 몽골 소속 노예의 옛 국가 주인 보정 — 새 모듈 (기존 027·028·011·002 는 수정하지 않는다) =====
+   원인: childFate(011)·fate(002)가 P.pol='mongol' 로 바꿀 때 기존 P.master(호라즘·금·서하·동유럽 시절 주인)는 그대로 남고,
+         v12sync(027)는 주인이 없을 때만 새로 만든다. 그래서 몽골 소속 노예인데 주인은 옛 국가 소속인 채로 남는다.
+   대상(넓히지 않는다): P.status==='slave' && P.pol==='mongol' && P.master 있음 && P.master.pol 이 mongol·steppe 가 아님.
+         (반대 방향 — 비몽골 소속 노예 + 몽골 주인 — 은 정복 이벤트의 정상 결과이므로 건드리지 않는다.)
+         master.pol 이 없거나 문자열이 아닌 불완전한 주인 객체는 소속을 알 수 없으므로 보정하지 않는다(방어 조건).
+   방식: v12sync 를 감싸 모든 동기화 경로(결정·연도·시작·불러오기)에서 확인한다. 대상이면 v12mkMaster(P)로 새 주인을 만들고
+         v12transfer('conquest')로 교체한다 — 지난 주인 기록·첩 관계 종료·via/endWhy 는 기존 동작 그대로.
+   난수: 새 주인을 만드는 동안만 Math.random 을 (이름·출생연도·현재 연도로 만든) 전용 결정적 난수로 바꾼다 — 일반 난수열을 쓰지 않는다.
+         try/finally 로 반드시 복구하고, busy 가드로 재진입을 막는다. 새 주인 이름은 전역 이름 기록에 정상 등록(되돌리지 않음).
+   중복: 같은 해에 이미 주인 교체(P.flags.v12_xfer)가 있으면 건드리지 않고 다음 동기화에서 다시 시도한다.
+   표식: P.flags.v12_fix = 보정한 연도 (새 저장 필드 없음).
+   안내: 불러오기 중 보정으로 활성 첩 관계가 끝나면 카드 한 장을 올린다. 다음 해로 미뤄진 보정은 기존 카드 경로를 그대로 쓴다. */
+{
+  const s0=v12sync,l0=loadGame;
+  let busy=false,loading=false;
+  const FNV=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h>>>0;};
+  const need=()=>typeof P!=='undefined'&&P&&P.log&&P.flags&&P.status==='slave'&&P.pol==='mongol'&&P.master&&P.master.name&&typeof P.master.pol==='string'&&P.master.pol!==''&&P.master.pol!=='mongol'&&P.master.pol!=='steppe';
+  function fix(){
+    if(!need()||busy)return;
+    if(P.flags.v12_xfer===P.year)return; /* 같은 해 교체가 이미 있었다 — 다음 동기화에서 다시 시도 */
+    const real=Math.random;let st=FNV(P.name+'|'+(P.year-P.age)+'|'+P.year+'|v12master')|0,nm=null;
+    busy=true;
+    Math.random=function(){st=st+0x6D2B79F5|0;let t=Math.imul(st^st>>>15,1|st);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+    try{nm=v12mkMaster(P);}finally{Math.random=real;busy=false;}
+    const oc=(P.master.conc&&P.master.conc.status==='active')?P.master.name:null;
+    if(!v12transfer('conquest',nm))return;
+    P.flags.v12_fix=P.year;
+    if(loading&&oc)v16card('첩 생활이 끝나다','관계 · 주인 '+oc+'의 첩 → 종료','주인이 바뀌면서 주인 '+oc+'의 첩 관계도 끝났다. 새 주인은 '+P.master.name+'이다.','down');
+  }
+  v12sync=function(){const r=s0.apply(this,arguments);try{fix();}catch(e){}return r;};
+  loadGame=function(){loading=true;try{return l0.apply(this,arguments);}finally{loading=false;}};
+}
+/* ===== v124: 부모 재혼으로 생긴 새 부모(계모·계부)의 나이 갱신과 사망 =====
+   - 가장 바깥 parentsTick 래퍼에서 해마다 한 번 처리한다(연 1회 호출·6세 미만·원정 중 세 경로가 모두 parentsTick 을 거친다).
+   - P.stepPar 에 새로 쓰는 값: tk(마지막으로 처리한 연도)와 sd(식별값, 처음 한 번만 계산)뿐이다. 사망 때는 alive:false·cause·diedYear 만 기록한다(가계도가 이미 읽는 이름).
+   - 친부모 생존·fatherDead·후계·유산·HP·지력·이벤트 큐는 건드리지 않는다. 의붓형제자매 기록도 그대로 둔다.
+   - 사망 확률은 친부모와 같은 식(.003+(나이-48)²×.00008). 나이 상한은 두지 않는다.
+   - 사망 여부·사망 원인은 게임 난수(Math.random)를 쓰지 않고, stepPar.sd(처음 한 번 계산해 저장하는 식별값)와 연도로 만든 해시 난수로 정한다.
+     그래서 게임의 기존 난수 흐름이 소비되지 않고, 저장·불러오기를 되풀이해도 같은 해의 결과가 같다. 원인 선택은 causeFor 의 세 번째 인자(난수 함수)로 넘긴다.
+   - 옛 저장본: 재혼 연도(stepPar.y → 없거나 잘못되면 flags.pRem.y)로 나이를 한 번에 보정하며, 보정이 일어난 첫해에는 사망 판정을 하지 않는다.
+     재혼 연도가 미래이면 그 해가 올 때까지 처리하지 않고, 처음 도달한 해에는 보정 0 으로 tk 만 기록한다. 연도를 알 수 없으면 동결한다.
+   - 사망 후에는 일상 지문 pr_step_warm·pr_step_cold·pr_far_news 를 막는다(조건 함수만 감싼다). 그 밖의 이벤트 조건은 바꾸지 않는다. */
+(function(){
+  const okYear=y=>typeof y==='number'&&Number.isInteger(y)&&y>=1000&&y<=3000;
+  function refYear(st){
+    if(okYear(st.y))return st.y;
+    const r=P.flags&&P.flags.pRem;
+    if(r&&typeof r==='object'&&okYear(r.y))return r.y;
+    return null;
+  }
+  const hsh=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}h^=h>>>13;h=Math.imul(h,0x85ebca6b)>>>0;h^=h>>>16;h=Math.imul(h,0xc2b2ae35)>>>0;h^=h>>>15;return h>>>0;};
+  const det32=s=>{let a=hsh(String(s));return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};};
+  /* 식별값: 바뀌지 않는 값(플레이어 이름·출생 연도·성별, 새 부모의 이름·성별·쪽·재혼 연도)으로 처음 한 번만 만든다. 이미 있으면 다시 계산하지도 덮어쓰지도 않는다 */
+  function ensureSd(st){
+    if(st.sd!==undefined&&st.sd!==null)return;
+    const y0=refYear(st);
+    st.sd=hsh([P.name,P.born,P.female?1:0,st.k,st.female?1:0,st.name,y0===null?0:y0].join('|'));
+  }
+  function stepTick(){
+    const st=P&&P.stepPar;
+    if(!st||typeof st!=='object'||st.alive!==true||P.dead)return;
+    if(typeof st.age!=='number'||!isFinite(st.age)||st.age<0)return;
+    if(!okYear(P.year))return;
+    if(st.tk===P.year)return; /* 같은 해 중복 호출 */
+    if(st.tk==null){
+      const y0=refYear(st);if(y0===null||y0>P.year)return; /* 연도를 모르면 동결, 미래이면 그 해까지 대기 */
+      ensureSd(st);
+      st.age+=P.year-y0;st.tk=P.year; /* 첫 처리: 나이 보정만 하고 사망 판정은 하지 않는다 */
+      return;
+    }
+    if(!okYear(st.tk)||st.tk>P.year)return;
+    const gap=P.year-st.tk;
+    ensureSd(st);
+    for(let i=1;i<=gap;i++){
+      st.age++;
+      const yr=st.tk+i;
+      const pd=.003+Math.pow(Math.max(0,st.age-48),2)*.00008;
+      if(det32(st.sd+'|d|'+yr)()<pd){
+        st.cause=causeFor(st.age,st.female,det32(st.sd+'|c|'+yr));
+        st.alive=false;st.diedYear=yr;
+        const lab=st.female?'계모':'계부';
+        recapLine(`${lab} ${st.name}(이)가 ${ro(st.cause)} 세상을 떠났다.`);addLog(`${lab} ${st.name}을(를) ${ro(st.cause)} 여의었다.`);
+        break;
+      }
+    }
+    st.tk=P.year;
+  }
+  const o=parentsTick;
+  parentsTick=function(){
+    const r=o.apply(this,arguments);
+    try{stepTick();}catch(e){}
+    return r;
+  };
+  /* 사망 후 일상 지문 누수 차단: 새 부모가 실제로 있고 죽었을 때만 */
+  ['pr_step_warm','pr_step_cold','pr_far_news'].forEach(id=>{
+    V7POOLS.forEach(e=>{
+      if(e[0]!==id||e.v124)return;
+      const c=e[1];e[1]=P=>c(P)&&!(P.stepPar&&P.stepPar.alive===false);e.v124=1;
+    });
+  });
+})();
+/* ===== v125: 새 부모의 병환 (신규 이벤트 pr_step_ill) =====
+   - 기존 파일은 고치지 않고 prq 로 등록만 한다. 새 변수·새 확률 체계·추가 난수 없음(이벤트 자체는 난수를 쓰지 않는다).
+   - 조건: 자유 신분 생애(prBase), 새 부모 생존(stepPar.alive===true), 재혼 상태 + 재혼 후 2년 이상, 새 부모 나이 45세 이상,
+     플레이어 12~45세, 한집(prHere), 생애 1회(P.done.pr_step_ill).
+   - 본문은 기존 stepBond 로 세 갈래(60 이상 / 35 이하 / 그 사이). 선택은 stepBond(0~100)만 고치고 체력·재산 외에는 건드리지 않는다.
+   - 회복·악화를 단정하는 문장은 쓰지 않는다. */
+prq('pr_step_ill',1.0,P=>{
+  const st=P.stepPar;
+  if(!st||st.alive!==true)return false;
+  const rm=P.flags.pRem;
+  if(!rm||rm.state!=='married')return false;
+  return P.year-rm.y>=2&&st.age>=45&&P.age>=12&&P.age<=45&&prHere(P,P[st.k]||{})&&!P.done.pr_step_ill;
+},P=>{
+  P.done.pr_step_ill=1;
+  const st=P.stepPar,lab=prStepLab(P),b=P.flags.stepBond||50;
+  const t=b>=60?`${lab} ${st.name}이(가) 며칠째 앓아누웠다. 한집에서 지낸 해가 길어서인지 ${P.name}은(는) 숨소리가 달라진 것을 먼저 알아챘다. 집안일은 밀리고, 누가 곁을 지킬지 정해야 한다.`
+   :b<=35?`${lab} ${st.name}이(가) 며칠째 앓아누웠다. 평소 서먹하게 지낸 터라 ${P.name}에게 곁을 지켜 달라고 말하는 사람도 없다. 그러나 집안에는 일손이 모자란다.`
+   :`${lab} ${st.name}이(가) 며칠째 앓아누웠다. 가깝지도 멀지도 않은 사이라 ${P.name}이(가) 나서야 할지 망설여진다. 집안 어른들은 서로 눈치만 보고 있다.`;
+  return v7sc('새 부모의 병환',t,[
+    {t:'곁에 머물며 직접 돌본다',sub:'몸은 고되지만 사이가 가까워진다',fn:()=>{P.flags.stepBond=Math.min(100,b+12);fx({hp:-1});return `${P.name}은(는) 며칠을 곁에 머물며 죽을 쑤고 자리를 살폈다. ${st.name}은(는) 말없이 ${P.name}의 손을 잡았다. 한집 식구라는 말이 처음으로 실감났다.`;}},
+    {t:'약재와 일손을 구해 와 맡긴다',sub:'재산이 조금 든다',fn:()=>{P.flags.stepBond=Math.min(100,b+6);fx({wealth:-1});return `${P.name}은(는) 약재를 구하고 돌볼 사람을 불렀다. ${st.name}은(는) 고마움을 에둘러 표했다. 앞일은 알 수 없었으나, 할 수 있는 도리는 다했다.`;}},
+    {t:'어른들에게 맡기고 하던 일을 계속한다',sub:'거리를 둔다',fn:()=>{P.flags.stepBond=Math.max(0,b-5);return `${P.name}은(는) 하던 일을 이어 갔다. ${st.name}은(는) ${P.name}이(가) 한 번도 들여다보지 않았다는 것을 기억하는 듯했다.`;}}
+  ],'가족');
+},8);
+/* ===== v126: 집안에서의 자리 (신규 이벤트 pr_step_role) =====
+   - 기존 파일은 고치지 않고 prq 로 등록만 한다. 새 변수·새 확률 체계·추가 난수 처리 없음(판정은 기존 v7roll).
+   - 조건: 자유 신분 생애(prBase), 새 부모 생존(stepPar.alive===true), 재혼 상태 + 재혼 후 4년 이상,
+     플레이어 16~32세, 한집(prHere), 생애 1회(P.done.pr_step_role). 새 부모 나이 조건은 없다.
+   - 본문은 기존 stepBond 로 세 갈래(60 이상 / 35 이하 / 그 사이). 선택은 stepBond(0~100)와 아래 효과만 고친다.
+   - ① 성공 확률 .5+처세/300(「새 가족의 몫」 ①과 같은 식), ③ 성공 확률 .5(「새 부모와의 해들」 ③과 같은 방식). */
+prq('pr_step_role',1.0,P=>{
+  const st=P.stepPar;
+  if(!st||st.alive!==true)return false;
+  const rm=P.flags.pRem;
+  if(!rm||rm.state!=='married')return false;
+  return P.year-rm.y>=4&&P.age>=16&&P.age<=32&&prHere(P,P[st.k]||{})&&!P.done.pr_step_role;
+},P=>{
+  P.done.pr_step_role=1;
+  const st=P.stepPar,lab=prStepLab(P),b=P.flags.stepBond||50;
+  const t=b>=60?`${lab} ${st.name}이(가) 집안의 큰일을 앞두고 ${P.name}을(를) 따로 불렀다. 가축을 어디로 몰고 무엇을 내다 팔지 의논하는 자리에 어른처럼 앉아 달라는 것이다. 어느새 ${P.name}은(는) 한 사람 몫을 하는 어른으로 대접받고 있다.`
+   :b<=35?`집안의 큰일을 의논하는 자리에 ${P.name}은(는) 부르지 않았다. 결정은 ${lab} ${st.name}과(와) 어른들끼리 내렸고, ${P.name}은(는) 나중에야 소식을 들었다. 이 집에서 자신의 자리가 어디인지 문득 궁금해진다.`
+   :`집안의 큰일을 의논하는 자리에 ${P.name}도 앉았다. 하지만 ${lab} ${st.name}은(는) 의견을 묻는 듯하면서도 결론은 이미 정해 둔 눈치다. ${P.name}의 자리가 어디까지인지 가늠하기 어렵다.`;
+  return v7sc('집안에서의 자리',t,[
+    {t:'맡을 몫을 청해 책임지고 해낸다',sub:'잘 해내면 인정받는다',fn:()=>{
+      if(v7roll(.5+(P.sk.wit||0)/300)){P.flags.stepBond=Math.min(100,b+6);fx({fame:1});return `${P.name}은(는) 맡은 일을 차근차근 해냈다. ${st.name}은(는) 이제 ${P.name}에게 먼저 의견을 구하게 되었다.`;}
+      P.flags.stepBond=Math.min(100,b+2);fx({hp:-1});return `${P.name}은(는) 서툴러 일부를 그르쳤다. 그러나 ${st.name}은(는) 탓하지 않고 다음에 다시 해 보자고 했다.`;}},
+    {t:'의견만 말하고 한 걸음 물러선다',fn:()=>{P.flags.stepBond=Math.min(100,b+2);fx({wit:1});return `${P.name}은(는) 생각을 짧게 말하고 결정은 어른들에게 넘겼다. 자리는 달라지지 않았지만 큰 탈도 없었다.`;}},
+    {t:'내 자리를 분명히 해 달라고 청한다',sub:'사이가 달라질 수 있다',fn:()=>{
+      if(v7roll(.5)){P.flags.stepBond=Math.min(100,b+8);return `${st.name}은(는) 한참 생각하다 ${P.name}의 말이 맞다고 했다. 이후 집안일을 정할 때 ${P.name}의 자리가 따로 생겼다.`;}
+      P.flags.stepBond=Math.max(0,b-6);fx({fame:-1});return `${st.name}은(는) 아직 때가 아니라며 말을 끊었다. 서운함만 남은 채 이야기는 거기서 끝났다.`;}}
+  ],'가족');
+},8);
 </script>
