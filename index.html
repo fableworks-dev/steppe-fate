@@ -10401,6 +10401,13 @@ title();
    - 확인 여부: localStorage 'tengri_updlog_seen'(기존 저장 키와 별도)에 마지막으로 확인한 기록의 id를 저장한다.
      id 가 그보다 큰 기록이 있으면 NEW 를 보여 준다. 저장소를 못 쓰는 환경에서는 새로고침 전까지만 유지된다. */
 const UPDATE_LOG=[
+  {id:'2026/12/28',date:'2026/12/28',title:'12/28 업데이트',sections:[
+    {h:'새로운 콘텐츠',items:[
+      '한쪽 부모만 있는 시작 배경 추가',
+      '형제와의 관계를 회복하는 새로운 사건 추가',
+      '부모와 자녀 사이의 이벤트 추가'
+    ]}
+  ]},
   {id:'2026/12/26',date:'2026/12/26',title:'12/26 업데이트',sections:[
     {h:'새로운 콘텐츠',items:[
       '정실이 아닌 어머니에게서 태어난 삶과 형제들 사이에서의 자리',
@@ -19335,7 +19342,7 @@ v9ask('v108_step_kids',2.0,P=>{
   const L=[];for(let i=0;i<n;i++){const f=chance(.5);const age=Math.max(2,Math.min(18,P.age+ri(-6,5)));L.push(v106addStepSib(P,{female:f,age,older:age>P.age}));}
   const who=L.map(s=>`${sibWord(s)} ${s.name}(${s.age}세)`).join(', ');
   addLog(`${st.name}이(가) 데려온 아이들이 한집 식구가 되었다.`);
-  return v7sc('새 가족의 아이들',`${st.name}은(는) 이전 혼인에서 얻은 아이를 두고 있었고, 그 아이들이 이 집으로 들어왔다. ${who}. 피는 섞이지 않았으나 이제 한 지붕 아래서 지낸다.`,[
+  return v7sc('새 가족의 아이들',`${st.name}에게는 이전 혼인에서 얻은 자녀가 있었고, 이제 한집에서 지내게 되었다.`,[
     {t:'먼저 다가가 같이 놀고 이야기를 나눈다',sub:'사이가 가까워진다',fn:()=>{L.forEach(s=>{s.bond=60;});P.flags.stepBond=Math.min(100,(P.flags.stepBond||50)+6);fx({wit:1});return `${P.name}이(가) 먼저 말을 건네자 아이들의 굳은 얼굴이 조금 풀렸다. 서로 이름을 외우고, 잔일을 나누는 것부터 시작했다.`;}},
     {t:'예의만 지키며 지켜본다',fn:()=>{L.forEach(s=>{s.bond=45;});return `${P.name}은(는) 인사와 도리는 갖추었으나 더 다가가지는 않았다. 아이들도 눈치를 보며 한동안 말이 없었다.`;}},
     {t:'몫이 나뉠까 경계한다',sub:'속이 복잡하다',fn:()=>{L.forEach(s=>{s.bond=35;});P.flags.stepBond=Math.max(0,(P.flags.stepBond||50)-5);fx({hp:-1});return '식구가 느는 만큼 가축과 잠자리의 몫이 줄어들 것이 마음에 걸렸다. 입 밖에 내지는 않았지만 표정에 드러났다.';}}
@@ -20924,4 +20931,210 @@ prq('pr_step_role',1.0,P=>{
       P.flags.stepBond=Math.max(0,b-6);fx({fame:-1});return `${st.name}은(는) 아직 때가 아니라며 말을 끊었다. 서운함만 남은 채 이야기는 거기서 끝났다.`;}}
   ],'가족');
 },8);
+/* ===== v127: 한쪽 부모만 있는 시작 배경 — 새 모듈(148 뒤, tail 앞). 기존 출생 구조·확률·이벤트·저장 구조는 바꾸지 않는다 ===== */
+/* - 표식: P.flags.oneParent='mother'|'father' (새 최상위 저장 필드 없음). 표식이 없으면 일반 출생(옛 저장 포함).
+     'mother' = 어머니가 난산으로 세상을 떠난 채 태어남(아버지 생존) / 'father' = 아버지가 태어나기 전에 세상을 떠남(어머니 생존).
+   - 지정: newLife()가 만든 출생을 읽기만 해서 정한다. 후보 = 아버지·어머니가 모두 있고 생존 · 황금씨족 아님 · 신분 rank 5 미만 · 입양 출생 아님.
+       결정은 출생 값으로 만든 결정적 해시(FNV-1a)다 — Math.random·ri·chance 등 게임 난수를 쓰지 않는다(표식이 없는 출생은 기존과 완전히 같다).
+       해시 % 100 이 0~2 → 어머니 사망형(3%), 3~5 → 아버지 사망형(3%), 그 밖은 일반 출생.
+   - 상태: 사망한 부모는 alive=false · cause · diedYear(출생 연도). 아버지형은 flags.fatherDead=1 도 켠다(기존 아버지 사망과 같은 표식).
+       두 유형 모두 flags.orphan=1 (기존 「한쪽 부모를 잃음」과 같은 뜻 — babyOrphan 의 두 번째 상실을 막는다). 시작 재산은 줄이지 않는다.
+       아버지형의 사망 원인은 causeFor(…, 자체 해시 난수)로 고른다(게임 난수 흐름을 쓰지 않는다. 아버지 나이가 21~45세라 성인 원인 목록에서 나온다).
+   - 표시: 출생 화면의 사망한 부모 줄 맨 끝(나이 바로 뒤)에 「† …」만 덧붙인다. 별도 줄·설명 문장은 없다. 가계도 문구는 바꾸지 않는다(기존 deadTag 그대로).
+   - 문장 보정: 표식이 있는 삶에서만, 사망한 부모와 곁에 있는 것처럼 어긋나는 기존 문장 4개의 해당 낱말만 바꾼다(지문 recapLine · 장면 sc 에서). */
+const V127_MAP={
+  '난산':'난산으로 사망','전염병':'전염병으로 사망','낙마 사고':'낙마 사고로 사망','오랜 병환':'오랜 병환으로 사망',
+  '사냥 중 부상':'사냥 중 부상으로 사망','굶주림':'굶주림으로 사망','도적의 칼':'도적의 칼에 맞아 사망','폐병':'폐병으로 사망'
+};
+/* 알 수 없거나 비정상적인 원인(빈 값·문자열 아님 포함)은 원인을 만들어 내지 않고 「사망」만 */
+const v127word=c=>(typeof c==='string'&&Object.prototype.hasOwnProperty.call(V127_MAP,c))?V127_MAP[c]:'사망';
+const v127on=Q=>!!(Q&&Q.flags&&(Q.flags.oneParent==='mother'||Q.flags.oneParent==='father'));
+function v127hash(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h>>>0;}
+function v127rng(s){let a=v127hash(s);return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+function v127key(Q){
+  return ['v127',Q.born,Q.name,Q.female?1:0,Q.father&&Q.father.name,Q.mother&&Q.mother.name,Q.father&&Q.father.age,Q.mother&&Q.mother.age,Q.tribe,Q.region,Q.pol,
+    (Q.sibs||[]).map(x=>x.name+':'+x.age+':'+(x.half?1:0)).join(',')].join('|');
+}
+function v127cand(Q){
+  return !!(Q&&Q.flags&&Q.father&&Q.mother&&Q.father.alive!==false&&Q.mother.alive!==false&&!Q.lineage&&!Q.adopt&&Q.rank<5&&!Q.flags.orphan);
+}
+
+/* 지정: 새 출생에만. 이미 만든 값을 읽고 표식과 부모 상태만 바꾼다. */
+{
+  const r0=newLife;
+  newLife=function(){
+    const q=r0.apply(this,arguments);
+    try{
+      if(q&&v127cand(q)){
+        const key=v127key(q),h=v127hash(key)%100;
+        const kind=h<3?'mother':(h<6?'father':null);
+        if(kind==='mother'){
+          const m=q.mother;m.alive=false;m.cause='난산';m.diedYear=q.born;
+          q.flags.oneParent='mother';q.flags.orphan=1;
+        }else if(kind==='father'){
+          const f=q.father;f.alive=false;f.cause=causeFor(f.age,false,v127rng(key+'|cause'));f.diedYear=q.born;
+          q.flags.oneParent='father';q.flags.fatherDead=1;q.flags.orphan=1;
+        }
+      }
+    }catch(e){}
+    return q;
+  };
+}
+
+/* 출생 화면: 사망한 부모 줄의 나이 바로 뒤에 「† …」(공백 단위 줄바꿈, † 가 줄 끝에 홀로 남지 않게 줄바꿈 없는 공백 사용). 줄 추가·교체 없음 */
+{
+  const r0=showBirth;
+  showBirth=function(){
+    const out=r0.apply(this,arguments);
+    try{
+      if(v127on(P)&&typeof document!=='undefined'){
+        const k=P.flags.oneParent,lab=k==='mother'?'어머니':'아버지',q=k==='mother'?P.mother:P.father;
+        const rows=Array.prototype.slice.call(document.querySelectorAll('.fate .rows .r'));
+        const row=rows.find(x=>{const i=x.querySelector('i');return i&&i.textContent===lab;});
+        const host=row&&row.querySelector('span');
+        if(host&&!host.querySelector('.v127dead')){
+          const sp=document.createElement('span');sp.className='v127dead';
+          sp.style.cssText='word-break:keep-all;overflow-wrap:break-word';
+          sp.textContent='†\u00a0'+v127word(q.cause);
+          host.appendChild(document.createTextNode(' '));host.appendChild(sp);
+        }
+      }
+    }catch(e){}
+    return out;
+  };
+}
+
+/* 문장 보정(표식이 있는 삶에서만, 해당 낱말만) */
+const V127_FIX={
+  mother:[
+    ['아기는 포대기에 싸여 어머니 곁에서','아기는 포대기에 싸여 가족 곁에서'],
+    ['어머니가 머리를 쓰다듬어 주던 손길이','누군가 머리를 쓰다듬어 주던 손길이'],
+    ['어머니의 품에서 새 이름으로','가족의 품에서 새 이름으로']
+  ],
+  father:[
+    ['아버지가 올해 태어난 망아지','집안 어른이 올해 태어난 망아지']
+  ]
+};
+const v127fix=t=>{
+  if(typeof t!=='string'||!v127on(P))return t;
+  const L=V127_FIX[P.flags.oneParent];
+  for(let i=0;i<L.length;i++)if(t.indexOf(L[i][0])>=0)t=t.split(L[i][0]).join(L[i][1]);
+  return t;
+};
+{
+  const r0=recapLine;
+  recapLine=function(t){return r0.call(this,v127fix(t));};
+  const s0=sc;
+  sc=function(){
+    const s=s0.apply(this,arguments);
+    try{if(s&&typeof s.text==='string'&&v127on(P))s.text=v127fix(s.text);}catch(e){}
+    return s;
+  };
+}
+
+/* 영아 사망 확률 보정(보정 1): 한쪽 부모 시작 배경(oneParent)은 babyDeath()의 「orphan ×1.4」를 받지 않는다.
+   - flags.orphan=1 은 그대로 둔다(babyOrphan 의 두 번째 상실 방지, v107_entrust·v107_sold 차단은 기존 규칙 그대로).
+   - babyDeath()를 부르는 동안에만 orphan 을 잠시 끄고, 끝나면(예외·사망 포함) 원래 값으로 되돌린다. babyDeath 의 확률 계산·난수 호출·문구는 그대로다.
+   - oneParent 표식이 없는 삶(자연 고아 포함)은 이 래퍼가 아무것도 하지 않는다. 새 저장 필드 없음. */
+{
+  const d0=babyDeath;
+  babyDeath=function(){
+    const f=P&&P.flags;
+    if(f&&f.oneParent&&f.orphan){
+      const o=f.orphan;f.orphan=0;
+      try{return d0.apply(this,arguments);}finally{f.orphan=o;}
+    }
+    return d0.apply(this,arguments);
+  };
+}
+/* ===== v128: 의붓형제자매 표시 보완 — 새 모듈(149 뒤, tail 앞). 표시 함수만 감싼다. 기존 파일·관계 데이터·이벤트·난수·저장 형식은 바꾸지 않는다 ===== */
+/* - 상단 가족 요약: 「형제자매 N」을 가계도 묶음과 같은 기준으로 나눈다.
+     형제자매 = 생존한 친형제·이부(숨겨진 형제 제외, 가계도 「형제자매」 묶음과 같은 범위) / 이복·의붓은 해당 관계가 있을 때만 「이복 N」「의붓 N」을 덧붙인다.
+     (famCount 는 그대로 두며, 삶의 요약·famStatus 등 다른 곳의 합산 표기는 바꾸지 않는다.)
+   - 가계도: 의붓 묶음 머리줄은 「의붓형제자매 N명」만 남기고(‘새 부모가 데려온 아이 · 피가 섞이지 않았다’ 설명 제거),
+     의붓형제 각 줄 괄호 맨 앞에 「새 부모 이름의 아들/딸」을 넣는다. 출처 이름은 s.from → 없으면 P.stepPar.name → 둘 다 없으면 출처 부분만 생략한다.
+   - sibWord 호칭·성별 표기와 줄의 나머지(나이·사이·사망·혼인 표시)는 그대로이다. 어떤 함수든 예외가 나면 원래 결과를 돌려준다. */
+{
+  const nameOk=v=>typeof v==='string'&&v.trim()!=='';
+  const stepFrom=s=>nameOk(s.from)?s.from:(typeof P==='object'&&P&&P.stepPar&&typeof P.stepPar==='object'&&nameOk(P.stepPar.name)?P.stepPar.name:'');
+  const sibLine0=sibLine;
+  sibLine=function(s){
+    const r=sibLine0.apply(this,arguments);
+    try{
+      if(!s||s.rel!=='step'||s.hidden||typeof r!=='string')return r;
+      const nm=stepFrom(s);if(!nm)return r;
+      const tag='<span class="muted">(';const i=r.indexOf(tag);if(i<0)return r;
+      return r.slice(0,i+tag.length)+esc(nm)+'의 '+(s.female?'딸':'아들')+' · '+r.slice(i+tag.length);
+    }catch(e){return r;}
+  };
+  const tree0=treeHTML0;
+  treeHTML0=function(){
+    const h=tree0.apply(this,arguments);
+    try{return typeof h==='string'?h.replace(/(의붓형제자매 \d+명) <span class="muted">\(새 부모가 데려온 아이 · 피가 섞이지 않았다\)<\/span>/,'$1'):h;}catch(e){return h;}
+  };
+  /* 상단 요약에 쓰는 관계별 생존 수(가계도 묶음과 같은 기준: 숨김 제외, 친형제·이부 / 이복 / 의붓) */
+  const v128SibCount=()=>{
+    const L=(P&&Array.isArray(P.sibs)?P.sibs:[]).filter(s=>s&&s.alive&&!s.hidden);
+    return {kin:L.filter(s=>!s.half&&s.rel!=='step').length,half:L.filter(s=>s.half).length,step:L.filter(s=>s.rel==='step').length};
+  };
+  const top0=topHTML;
+  topHTML=function(){
+    const h=top0.apply(this,arguments);
+    try{
+      if(typeof h!=='string')return h;
+      const c=v128SibCount();
+      const rep=`<span>형제자매 <b>${c.kin}</b></span>`+(c.half?`<span>이복 <b>${c.half}</b></span>`:'')+(c.step?`<span>의붓 <b>${c.step}</b></span>`:'');
+      return h.replace(/<span>형제자매 <b>\d+<\/b><\/span>/,rep);
+    }catch(e){return h;}
+  };
+}
+/* ===== v129: 찾아온 형제 — 새 모듈(150 뒤, tail 앞). 독립 선택 이벤트 1개만 등록한다. 기존 파일·관계 데이터·이벤트·확률·저장 형식은 바꾸지 않는다 =====
+   - 사이가 서먹한 형제(정 35 이하)가 말없이 찾아와 곁에 서 있는 장면. 먼저 말을 걸어 풀어 볼지, 그대로 둘지, 거리를 둘지 고른다.
+   - 대상: 내 나이 18~50세, aliveSibs(곁에 닿는 형제 — 사망·소식 끊김·약탈혼 분리·숨김·떠남·혼인해 떠난 사람 제외) 중 12세 이상이고 정(bond)이 숫자로 35 이하인 형제.
+     풀형제·이복·이부·의붓 모두 해당한다. 여러 명이면 같은 확률로 한 명을 고른다.
+   - 가중치 10, 쿨다운 8년(이벤트 전체 단위 — 기존 v9ask 의 P.cd[id]). 형제별 쿨다운·새 저장 필드·표식은 만들지 않는다.
+   - 효과: 「용건을 먼저 묻는다」 기존 처세 판정(v7roll(v7odds(['social'],.35,140))) 성공 +8 / 실패 −2, 「잠자코 자리를 지킨다」 변화 없음, 「말을 섞지 않고 자리를 뜬다」 −4. 처세 경험치·재산·명성 보상은 없다. */
+const v129visitKin=P=>aliveSibs(P).filter(s=>s.age>=12&&typeof s.bond==='number'&&s.bond<=35);
+v9ask('v129_sib_visit',10,P=>P.age>=18&&P.age<=50&&v129visitKin(P).length>0,P=>{
+  const L=v129visitKin(P);if(!L.length)return null;
+  const s=R(L);const w=sibWord(s);
+  return kinScene(s,sc('찾아온 형제',`${w} ${s.name}이(가) 말없이 찾아와 곁에 서 있다. 한동안 얼굴을 마주하지 않던 사이라, 서로 선뜻 입을 떼지 못한다.`,[
+    {t:'용건을 먼저 묻는다',sub:'말문을 열어 준다',fn:()=>{
+      if(v7roll(v7odds(['social'],.35,140))){s.bond=clamp(s.bond+8);return '상대는 한참 만에 고개를 끄덕였다. 긴 이야기는 아니었지만 어색함이 조금 풀렸다.';}
+      s.bond=clamp(s.bond-2);return '상대는 짧게 대꾸하고 말을 아꼈다. 아직은 마음이 열리지 않은 듯하다.';}},
+    {t:'잠자코 자리를 지킨다',sub:'지금 그대로',fn:()=>'둘 다 말없이 서 있다가 헤어졌다. 달라진 것은 없었다.'},
+    {t:'말을 섞지 않고 자리를 뜬다',sub:'거리를 둔다',fn:()=>{s.bond=clamp(s.bond-4);return '서로 더 묻지 않았다. 마음은 편했지만 사이는 조금 더 멀어졌다.';}}
+  ],'형제'));
+},{cool:8});
+/* ===== v130: 부모의 바람 — 새 모듈(151 뒤, tail 앞). 독립 선택 이벤트 1개. 일반 사건 후보(GEN·v9ask)에 등록하지 않는다. 기존 파일·관계 데이터·이벤트·확률·저장 형식은 바꾸지 않는다 =====
+   - 성인이 된 뒤, 함께 사는 부모가 집안에서 맡아 온 일을 이어 주기를 바라고 내 마음은 다른 삶을 향하는 장면. 따른다 / 설득한다 / 거절한다 중에서 고른다.
+   - 대상: 내 나이 18~30세, 자유 신분(P.status==='free', 사망·임신 아님), 출정 중(P.away) 아님, 혼인해 떠난 여성(marriedOut) 아님, 입양 생애(P.adopt·P.flags.adoptedBy) 아님,
+     연애 흐름의 '집안의 뜻' 단계(cfSt==='family') 아님, 친부모(P.father·P.mother) 중 kinHere(함께 사는 부모)가 1명 이상. 혼인 여부·성별은 따지지 않는다.
+   - 화자: kinHere 인 친부모 중 같은 확률로 한 명. 계부·계모(P.stepPar)는 화자가 아니다. 본문은 막내 여부와 관계없이 한 가지 구조.
+   - 발동(3a 방식): pickGeneric 을 감싸, 기존 일반 사건 추첨 결과가 없는 해에만 별도로 시도한다. 일반 사건 후보 목록·가중치·추첨(wpick)은 손대지 않는다.
+     시도 확률 Q=0.055. Math.random 을 쓰지 않고, 연도·나이·이름·출생년·성별·출생 부족·출생 씨족·부모 이름으로 만든 결정론적 해시값(v130u)으로 판정·화자·설득 판정을 정한다.
+   - 쿨다운 13년: 장면을 만든 해에 P.cd.v130_parent_wish 에 기록(기존 v9ask 와 같은 방식·같은 키). 새 저장 필드·표식은 만들지 않는다.
+   - 효과는 가정 화목(P.harmony, 0~100)만: 따른다 +4 / 설득 성공 +3·실패 −3(처세 판정 v7odds(['social'],.35,140) 와 해시값 비교) / 거절 −6.
+     경험·재산·명성 보상 없음. 직업·거주 등 다른 상태는 바꾸지 않는다. */
+const v130kinHere=P=>[P.father,P.mother].filter(q=>kinHere(q));
+const v130ok=P=>P.status==='free'&&!P.dead&&!P.gest&&P.age>=18&&P.age<=30&&!marriedOut(P)&&!P.adopt&&!(P.flags&&P.flags.adoptedBy)&&!(P.flags&&cfSt(P)==='family')&&v130kinHere(P).length>0;
+const v130hm=(P,d)=>{P.harmony=clamp((typeof P.harmony==='number'?P.harmony:50)+d);};
+const v130u=(P,salt)=>{let h=2166136261>>>0;const s=P.year+'|'+P.age+'|'+[P.name||'',P.born,P.female?1:0,P.birthTribe||'',P.birthClan||'',P.father&&P.father.name||'',P.mother&&P.mother.name||''].join('/')+'|'+salt;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}h^=h>>>16;h=Math.imul(h,2246822507)>>>0;h^=h>>>13;h=Math.imul(h,3266489909)>>>0;h^=h>>>16;return (h>>>0)/4294967296;};
+const v130mk=P=>{
+  const L=v130kinHere(P);if(!L.length)return null;
+  const q=L[Math.floor(v130u(P,'spk')*L.length)];const w=q===P.father?'아버지':'어머니';
+  return v7sc('부모의 바람',`${w}는 {me}이(가) 집안에서 맡아 온 일을 이어 주길 바란다고 한다. 하지만 {me}은(는) 다른 삶을 살아 보고 싶기도 하다.`,[
+    {t:'뜻을 따라 집안에 남는다',sub:'집안이 한결 든든해진다',fn:()=>{v130hm(P,4);return `{me}은(는) 하고 싶던 말을 접고 고개를 끄덕였다. ${w}는 안도한 듯 한참 곁에 앉아 있었다. 한동안 집안이 한결 평온했다.`;}},
+    {t:'내 뜻을 차분히 설명한다',sub:'말솜씨에 달렸다',fn:()=>{
+      if(v130u(P,'roll')<v7odds(['social'],.35,140)){v130hm(P,3);return `{me}은(는) 하고 싶은 일과 그 까닭을 차근차근 이야기했다. ${w}는 한참 말이 없다가, 집안 일은 달리 방도를 찾아보자며 {me}의 뜻을 받아 주었다.`;}
+      v130hm(P,-3);return `{me}의 말이 뜻대로 닿지 않았다. ${w}는 아직 때가 아니라며 말을 돌렸고, 서로 마음에 서운함이 남았다.`;}},
+    {t:'뜻을 거절하고 내 길을 택한다',sub:'집안과 서먹해질 수 있다',fn:()=>{v130hm(P,-6);return `{me}은(는) 고개를 숙여 사과하면서도 자기 길을 가겠다고 분명히 말했다. ${w}는 끝내 붙잡지 않았으나, 집안에는 한동안 서먹한 기운이 돌았다.`;}}
+  ],'가족');
+};
+(function(){const g0=pickGeneric;pickGeneric=function(){const g=g0.apply(this,arguments);if(g)return g;try{
+  if(!P||P.away||!v130ok(P)||((P.cd||{}).v130_parent_wish>P.year))return g;
+  const q=0.055;
+  if(v130u(P,'fire')>=q)return g;
+  const s=v130mk(P);if(s){P.cd=P.cd||{};P.cd.v130_parent_wish=P.year+13;}return s||g;
+}catch(e){return g;}};})();
 </script>
