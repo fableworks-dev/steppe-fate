@@ -10402,10 +10402,16 @@ title();
    - 확인 여부: localStorage 'tengri_updlog_seen'(기존 저장 키와 별도)에 마지막으로 확인한 기록의 id를 저장한다.
      id 가 그보다 큰 기록이 있으면 NEW 를 보여 준다. 저장소를 못 쓰는 환경에서는 새로고침 전까지만 유지된다. */
 const UPDATE_LOG=[
+  {id:'2027/01/03',date:'2027/01/03',title:'1/3 업데이트',sections:[
+    {h:'새로운 콘텐츠',items:[
+      '첩을 들이는 이벤트 추가'
+    ]}
+  ]},
   {id:'2027/01/02',date:'2027/01/02',title:'1/2 업데이트',sections:[
     {h:'새로운 콘텐츠',items:[
       '부부 갈등과 화해 이벤트 추가',
-      '학자 진로 추가'
+      '학자 진로 추가',
+      '학자의 이벤트 추가'
     ]}
   ]},
   {id:'2026/12/29',date:'2026/12/29',title:'12/29 업데이트',sections:[
@@ -21543,4 +21549,154 @@ v9ask('v137_home',1.0,P=>v137fem(P),P=>v7sc('집 안의 강독','이웃 여인�
   {t:'사본을 베껴 나누어 준다',sub:'수고와 재산이 든다',fn:()=>{fx({wealth:-2,fame:2,know:1});return '{me}은(는) 여러 권을 베껴 집집마다 돌렸다. 종이 값이 들었지만 글이 멀리 퍼졌다.';}},
   {t:'집안일에 밀려 모임을 줄인다',sub:'변화 작음',fn:()=>{fx({know:1});return '집안일이 늘어 모임은 드문드문해졌다. 그래도 책은 머리맡에서 떠나지 않았다.';}}
 ],'학문'),{cool:6});
+/* ===== v138: 서재를 찾아온 후원자 — 새 모듈(159 뒤, tail 앞). 장면 1개(안 A만). 기존 파일·일반 사건 후보·가중치·확률·난수 흐름·직업 공식·저장 형식은 바꾸지 않는다 =====
+   새 저장 필드·표식 없음. 쿨다운은 P.cd 키 'pat_a'(장면을 낸 해+99)만 쓰고, 기록은 기존 G.feed(결정된 장면의 제목)로 확인한다.
+   발동(v136 방식): pickGeneric 을 감싸, 기존 일반 사건 추첨 결과(이자자·스승의 자리 포함)가 없는 해에만 별도로 시도한다. 시도 판정은 Math.random 을 쓰지 않는 결정론적 해시다(해마다 8%).
+   조건: 학자(scholar) 직업 1단계 이상·남성·자유·25~60세·평시·출정/임신 중 아님·명성 12 이상·지식 55 이상. 한 삶에 한 번.
+   역사 근거(게임 문구에는 인물·연도를 쓰지 않는다): 이슬람권에서 상인·관리 같은 유력자가 기부 재산(와크프)과 후원으로 학자의 강의·사본 마련을 뒷받침하고 책을 헌정받은 관행. 후원의 불안정한 후속(안 C)과 헌정 선택 장면(안 B)은 이 모듈에 없다.
+   선택지 효과·판정: 받아들임 재산+3~6·명성+2·지식+1 / 흥정 v7odds(know,wit,.4,280) 성공 재산+3·명성+3·지식+1, 실패 명성-1 / 사양 처세+1·지식+1·명성+1. 직업·단계·수입은 바꾸지 않는다. */
+const V138_T='서재를 찾아온 후원자',V138_P=0.08;
+const v138hs=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h>>>0;};
+const v138id=P=>[P.name||'',P.born,P.female?1:0,P.birthTribe||'',P.birthClan||'',P.father&&P.father.name||'',P.mother&&P.mother.name||''].join('|');
+const v138u=P=>v138hs(P.year+'|'+P.age+'|'+v138id(P)+'|patron')/4294967296;
+function v138ok(P){
+  if(!P||P.dead||P.away||P.gest||awayOn(P))return false;
+  if(P.job!=='scholar'||(P.lv||0)<1||P.female||P.status!=='free')return false;
+  if(P.age<25||P.age>60)return false;
+  if(P.fame<12||P.sk.know<55)return false;
+  if(typeof v50peace==='function'&&!v50peace(P))return false;
+  if(P.cd&&P.cd.pat_a)return false;
+  if((G.feed||[]).some(e=>e&&e.k==='event'&&e.title===V138_T))return false;
+  return true;
+}
+function v138mk(P){return v7sc(V138_T,'이름이 알려지자 이 고장의 유력한 상인이 서재를 찾아왔다. 연구와 강의를 뒷받침하겠다며, 대신 다음 책 한 권을 자기 이름으로 바쳐 달라고 한다.',[
+  {t:'후원을 받아들인다',sub:'재산·명성 +, 이 고장에 매인다',fn:()=>{fx({wealth:ri(3,6),fame:2,know:1});return '{me}은(는) 후원을 받아들였다. 사본 값과 강의 사례가 꼬박꼬박 들어왔고, 상인의 이름은 책 서문에 올랐다. 앞으로도 이 고장에서 학문을 이어가야 할 듯했다.';}},
+  {t:'조건을 흥정한다',sub:'지식·처세에 달렸다',fn:()=>{if(v7roll(v7odds(['know','wit'],.4,280))){fx({wealth:3,fame:3,know:1});return '{me}은(는) 강의는 스스로 정하고 헌사는 짧게 쓰자고 했다. 상인이 그 조건을 받아들였다.';}fx({fame:-1});return '상인은 조건이 많다며 돌아갔다. 소문이 돌아 서재가 한동안 조용했다.';}},
+  {t:'정중히 사양한다',sub:'독립을 지킨다, 재산 변화 없음',fn:()=>{fx({wit:1,know:1,fame:1});return '{me}은(는) 호의에 감사하되 정중히 사양했다. 살림은 빠듯해도 가르칠 주제는 스스로 정한다.';}}
+],'학문');}
+(function(){const g0=pickGeneric;pickGeneric=function(){const g=g0.apply(this,arguments);if(g)return g;try{
+  if(!P||P.away)return g;
+  if(!P.cd)P.cd={};
+  if(v138ok(P)&&v138u(P)<V138_P){P.cd.pat_a=P.year+99;return v138mk(P);}
+  return g;}catch(e){return g;}};})();
+/* ===== v139: 학자의 연구·저술 장면 3종 — 새 모듈(160 뒤, tail 앞). 「받아쓰게 하는 강의」(A)·「끝나지 않은 주석」(B)·「엇갈린 필사본」(C). 기존 파일·일반 사건 후보·가중치·확률·난수 흐름·직업 공식·저장 형식은 바꾸지 않는다 =====
+   새 저장 필드·표식 없음. 쿨다운은 P.cd 키만 쓴다: 'sw_a'/'sw_b'/'sw_c'(그 장면을 낸 해+99, 한 삶에 한 번) / 'sw_w'(공용: 낸 해+4, 그 해 전에는 세 장면 모두 쉰다). 기록 확인은 기존 G.feed(결정된 장면의 제목)로 한다.
+   발동(v136·v138 방식): pickGeneric 을 감싸, 기존 일반 사건 추첨 결과가 없는 해에만 별도로 시도한다. 판정은 Math.random 을 쓰지 않는 결정론적 해시 하나(u)이며, 칸을 고정한다: A [0,4%) · B [4%,8%) · C [8%,12%). 그래서 같은 해에는 최대 하나만 나오고 각 장면의 연 확률은 다른 장면의 조건과 무관하게 4%다.
+   공통 조건: 학자(scholar)·남성·자유·평시·출정/임신 중 아님.
+   A: 학자 1단계 이상·30~60세·지식 55 이상. / B: 학자 2단계 이상·35~60세·지식 65 이상. / C: 학자 1단계 이상·30~60세·명성 15 이상.
+   판정·효과: A① 지식·처세 판정(.45,280) 성공 명성+2·지식+2 / 실패 명성-1·지식+1, ② 명성+3, ③ 지식+1·명성+1. B① 재산-2~4·지식+3·명성+2, ② 지식·처세 판정(.40,280) 성공 지식+2·명성+3 / 실패 지식+1·재산-1, ③ 명성+1·처세+1. C① 지식+3·명성+1·재산-1, ② 처세 판정(.50,250) 성공 지식+2·명성+2 / 실패 지식+1, ③ 변화 없음.
+   역사 근거(게임 문구에는 인물·연도를 쓰지 않는다): 스승의 구술·받아쓰기가 저술 전달의 한 단계였던 관행, 인기 있었으나 미완으로 남기도 한 주석 저술, 여러 사본을 대조해 글귀를 바로잡던 관행. 직업·단계·수입은 바꾸지 않는다. */
+const V139_T={A:'받아쓰게 하는 강의',B:'끝나지 않은 주석',C:'엇갈린 필사본'},V139_P=0.04,V139_CD=4;
+const v139hs=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h>>>0;};
+const v139id=P=>[P.name||'',P.born,P.female?1:0,P.birthTribe||'',P.birthClan||'',P.father&&P.father.name||'',P.mother&&P.mother.name||''].join('|');
+const v139u=P=>v139hs(P.year+'|'+P.age+'|'+v139id(P)+'|work')/4294967296;
+const v139feed=t=>(G.feed||[]).some(e=>e&&e.k==='event'&&e.title===t);
+function v139base(P){
+  if(!P||P.dead||P.away||P.gest||awayOn(P))return false;
+  if(P.job!=='scholar'||P.female||P.status!=='free')return false;
+  if(typeof v50peace==='function'&&!v50peace(P))return false;
+  if(P.cd&&P.cd.sw_w&&P.year<P.cd.sw_w)return false;
+  return true;
+}
+function v139ok(P,k){
+  if(!v139base(P))return false;
+  if(P.cd&&P.cd['sw_'+k.toLowerCase()])return false;
+  if(v139feed(V139_T[k]))return false;
+  const lv=P.lv||0;
+  if(k==='A')return lv>=1&&P.age>=30&&P.age<=60&&P.sk.know>=55;
+  if(k==='B')return lv>=2&&P.age>=35&&P.age<=60&&P.sk.know>=65;
+  return lv>=1&&P.age>=30&&P.age<=60&&P.fame>=15;
+}
+function v139pick(P){
+  const u=v139u(P),K=['A','B','C'];
+  for(let i=0;i<3;i++){if(u>=i*V139_P&&u<(i+1)*V139_P)return v139ok(P,K[i])?K[i]:null;}
+  return null;
+}
+function v139mk(P,k){
+  if(k==='A')return v7sc(V139_T.A,'오늘 강의는 책의 핵심 대목이다. 제자들이 붓을 들고 한마디도 놓치지 않으려 귀를 기울인다.',[
+    {t:'천천히 불러 주며 바로잡는다',sub:'지식·처세에 달렸다',fn:()=>{if(v7roll(v7odds(['know','wit'],.45,280))){fx({fame:2,know:2});return '{me}은(는) 한 구절씩 끊어 읽으며 틀린 곳을 그 자리에서 고치게 했다. 그날의 필기는 제자들의 정본이 되었다.';}fx({fame:-1,know:1});return '강의가 길어져 자리를 뜨는 제자가 생겼다. 그래도 남은 제자들의 필기는 정확했다.';}},
+    {t:'막힘없이 불러 준다',sub:'명성 +, 필기에 오류가 섞인다',fn:()=>{fx({fame:3});return '{me}의 말은 거침없었다. 제자들의 필기에는 틀린 곳이 섞였지만, 강의 소문은 멀리 퍼졌다.';}},
+    {t:'제자에게 정리를 맡긴다',sub:'안전, 변화 작음',fn:()=>{fx({know:1,fame:1});return '제자들이 서로의 필기를 맞추어 정리했다. 몇 군데는 {me}이(가) 나중에 다시 손보아야 했다.';}}
+  ],'학문');
+  if(k==='B')return v7sc(V139_T.B,'오래 붙들어 온 책의 주석이 절반쯤 쌓였다. 강의와 일이 늘어 남은 분량을 끝낼 시간이 빠듯하다.',[
+    {t:'끝까지 매달린다',sub:'재산 −, 지식·명성 +',fn:()=>{fx({wealth:-ri(2,4),know:3,fame:2});return '{me}은(는) 밤마다 붓을 들어 주석을 마쳤다. 책은 곧 제자들 사이에 돌려 읽혔다.';}},
+    {t:'제자와 나눠 쓴다',sub:'지식·처세에 달렸다',fn:()=>{if(v7roll(v7odds(['know','wit'],.4,280))){fx({know:2,fame:3});return '맡긴 대목이 기대보다 잘 나왔다. 책은 한결 빨리 완성되었다.';}fx({know:1,wealth:-1});return '문체가 들쭉날쭉해 다시 고쳐 써야 했다. 책은 한참 늦어졌다.';}},
+    {t:'미완으로 두고 제자에게 잇게 한다',sub:'변화 작음',fn:()=>{fx({fame:1,wit:1});return '{me}은(는) 쓴 데까지를 제자에게 넘겼다. 끝내지 못한 아쉬움이 남았다.';}}
+  ],'학문');
+  return v7sc(V139_T.C,'다른 고장에서 {me}의 책 사본이 돌고 있다는데, 본 사람마다 글귀가 다르다고 한다.',[
+    {t:'직접 정본을 만든다',sub:'지식 +, 시간과 재산이 든다',fn:()=>{fx({know:3,fame:1,wealth:-1});return '{me}은(는) 남은 사본들을 대조해 정본을 한 벌 엮었다. 이후 사본은 그 본을 따랐다.';}},
+    {t:'제자에게 대조시킨다',sub:'처세에 달렸다',fn:()=>{if(v7roll(v7odds(['wit'],.5,250))){fx({know:2,fame:2});return '제자가 여러 사본을 맞춰 오류 목록을 만들어 왔다. {me}은(는) 그 목록을 훑고 서명했다.';}fx({know:1});return '제자가 가져온 목록에는 빠진 곳이 많았다. 결국 {me}이(가) 다시 훑어야 했다.';}},
+    {t:'그냥 둔다',sub:'변화 없음',fn:()=>{return '{me}은(는) 사본이 퍼지는 대로 두었다. 책은 멀리 갔지만 글귀는 제각각이었다.';}}
+  ],'학문');
+}
+(function(){const g0=pickGeneric;pickGeneric=function(){const g=g0.apply(this,arguments);if(g)return g;try{
+  if(!P||P.away)return g;
+  if(!P.cd)P.cd={};
+  const k=v139pick(P);
+  if(k){P.cd['sw_'+k.toLowerCase()]=P.year+99;P.cd.sw_w=P.year+V139_CD;return v139mk(P,k);}
+  return g;}catch(e){return g;}};})();
+/* ===== v140: 첩을 들이라는 권유 — 새 모듈(161 뒤, tail 앞). 노예를 거느리지 않아도 귀족·영주·재산가에게 첩을 들일 기회가 열린다. 기존 「종을 첩으로」(v111_conc_take)·첩 출산·서자 갈등·132 모듈·일반 사건 후보·가중치·확률·난수 흐름은 바꾸지 않는다 =====
+   데이터: 새 저장 필드·표식 없음. 수락하면 기존과 똑같이 P.flags.owned 에 한 사람(st:'conc')과 P.flags.conc 에 첩 관계 한 건({id,name,y,st:'keep',rule,umm:0,child:'',end:0,oid})을 남긴다
+           → 첩 출산(v111_conc_child)·서자 갈등(v111_conc_rival)·결말 회고·포로가 될 때의 정리(v111tick)가 그대로 이어진다. 쿨다운은 기존 P.cd 안의 키 'v140'(낸 해+6) 하나만 새로 쓴다.
+   how 값: 몽골 'gift' · 금·남송·이슬람권 'bought' (132 의 how 는 기록용이며 어디서도 분기하지 않는다).
+   발동: 해마다 결정론적 해시 한 번(난수 흐름 불변, 연 1.5%) → 기존 v111roll 과 같은 yearHook 경로로 G.q 에 올린다. 같은 해 다른 첩 장면(P.flags.v111y)이 있거나 G.q≥2 면 쉰다.
+   대상: 남성·자유·v111noble(서열3↑·재산55↑·영주)·25~60세·v111rule 있는 권역(몽골·이슬람권·금·남송)·첩 관계 유지 2명 미만·평생 제안 2회 미만(P.flags.v111n 을 기존 경로와 합산)·
+         기존 경로 조건(v111concOk: 첩 삼을 여자 노예 보유)이 참이면 양보·금·남송·이슬람권은 재산 30↑(값을 치르는 쪽)·쿨다운 P.cd.v140(낸 해+6).
+   선택지: 첩으로 들인다(명성 −1, 이슬람권 0 / 아내 관계 −6 / 몽골 외 재산 −5~12) · 아내에게 먼저 묻는다(아내 생존 시. 성공 확률 .35+화목/200 → 들이되 아내 관계 −2 / 실패 시 아내 관계 +2·처세 +1) · 사양한다(처세 +1).
+   근거가 갈리는 부분(게임상 가정이며 개별 사실을 단정하지 않는다): 몽골 — 유력자가 복속한 집안에서 보내온 여인을 곁에 두는 일, 금·남송 — 첩은 값을 치르고 들이며 그 자식은 서자로 구분, 이슬람권 — 첩은 여자 노예이고 아이를 낳으면 팔 수 없는 관습. 그 밖의 권역은 장면을 열지 않는다. */
+const V140_P=0.015,V140_CD=6;
+const v140hs=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h>>>0;};
+const v140id=P=>[P.name||'',P.born,P.female?1:0,P.birthTribe||'',P.birthClan||'',P.father&&P.father.name||'',P.mother&&P.mother.name||''].join('|');
+const v140u=P=>v140hs(P.year+'|'+P.age+'|'+v140id(P)+'|conc_offer')/4294967296;
+function v140ok(P){
+  if(!P||!P.flags||P.dead||P.away||P.gest||P.female||P.status!=='free')return false;
+  const r=v111rule(P);if(!r)return false;
+  if(!v111noble(P)||P.age<25||P.age>60)return false;
+  if(r!=='mongol'&&P.wealth<30)return false;
+  if(v111cl(P).filter(c=>c.st==='keep').length>=2)return false;
+  if((P.flags.v111n||0)>=2)return false;
+  if(P.cd&&P.cd.v140&&P.year<P.cd.v140)return false;
+  if(v111concOk(P))return false;
+  return true;
+}
+function v140mk(P){
+  const r=v111rule(P),nm=nameFor(cultureOf(P),true,null),ag=ri(17,27);
+  const sp=!!(P.spouse&&P.spouse.alive);
+  const tail=sp?'들이면 책임은 {me}의 몫이고, 아내의 마음도 살펴야 한다.':'들이면 책임은 {me}의 몫이다.';
+  const head=r==='mongol'?`복속한 집안이 ${nm}(${ag}세)을(를) 천막으로 보내왔다. `
+    :r==='chinese'?`중매 노파가 가난한 집 딸 ${nm}(${ag}세)을(를) 첩으로 권한다. 값을 치르면 들일 수 있지만, 첩의 자식은 서자로 불린다. `
+    :`장터 상인이 여자 노예 ${nm}(${ag}세)을(를) 권한다. 아이를 낳으면 팔 수 없다는 관습이 있어 쉽게 물릴 수 없다. `;
+  const take=(bondLoss)=>{
+    const o=v111add(P,{how:r==='mongol'?'gift':'bought',origin:r==='mongol'?'복속한 집안이 보내온 사람':r==='chinese'?'중매인이 소개한 집안의 딸':'장터에서 권유받은 사람',female:true,age:ag});
+    o.name=nm;o.kid=null;o.st='conc';o.note='첩이 되었다';
+    if(!P.flags.conc)P.flags.conc=[];
+    P.flags.conc.push({id:'c'+P.year+'_'+P.flags.conc.length,name:nm,y:P.year,st:'keep',rule:r,umm:0,child:'',end:0,oid:o.id});
+    fx({fame:r==='muslim'?0:-1});
+    if(r!=='mongol')fx({wealth:-ri(5,12)});
+    if(sp&&typeof P.spouse.bond==='number')P.spouse.bond=Math.max(0,P.spouse.bond-bondLoss);
+    return o;
+  };
+  const opts=[{t:'첩으로 들인다',sub:r==='mongol'?'책임을 진다':'재산 −, 책임을 진다',fn:()=>{
+    take(6);
+    return `{me}은(는) ${nm}을(를) 첩으로 들였다.`+(sp?' 아내는 말을 아꼈다.':'');}}];
+  if(sp)opts.push({t:'아내 {sp}에게 먼저 묻는다',sub:(r==='mongol'?'':'재산 −, ')+'아내 뜻에 따라 무산될 수 있다',fn:()=>{
+    if(v7roll(.35+(P.harmony===undefined?50:P.harmony)/200)){
+      take(2);
+      return `{sp}은(는) 집안일을 계속 맡는다는 조건으로 고개를 끄덕였다. {me}은(는) ${nm}을(를) 첩으로 들였다.`;}
+    if(typeof P.spouse.bond==='number')P.spouse.bond=Math.min(100,P.spouse.bond+2);
+    fx({wit:1});
+    return `{sp}은(는) 고개를 저었다. {me}은(는) 뜻을 접고 ${nm}을(를) 돌려보냈다.`;}});
+  opts.push({t:'사양한다',sub:'변화 작음',fn:()=>{fx({wit:1});
+    return r==='mongol'?`{me}은(는) 정중히 돌려보냈다. 집안은 조용했다.`:`{me}은(는) 권유를 물렸다. 집안은 조용했다.`;}});
+  return v7sc('첩을 들이라는 권유',head+tail,opts,'가정');
+}
+{
+  const h=yearHook;
+  yearHook=function(){const r=h.apply(this,arguments);try{
+    if(P&&P.flags&&!(P.flags.v111y===P.year)&&G.q.length<2&&v140u(P)<V140_P&&v140ok(P)){
+      if(!P.cd)P.cd={};
+      const s=v140mk(P);
+      if(s){P.cd.v140=P.year+V140_CD;P.flags.v111n=(P.flags.v111n||0)+1;P.flags.v111y=P.year;G.q.push(s);}
+    }}catch(e){}return r;};
+}
 </script>
