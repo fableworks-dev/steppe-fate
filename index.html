@@ -2606,7 +2606,7 @@ function mapPins(P){
   return pins;
 }
 /* ===== v4: 규칙 보정 + 실시간 루프 + 피드 + 저장 ===== */
-const FEMALE_BAR=['soldier','admin','interp','merchant','artisan','tutor'];
+const FEMALE_BAR=['soldier','admin','interp','merchant','artisan','tutor','scholar'];
 function setJob(j,lv){
   if(P.female&&FEMALE_BAR.includes(j)){
     /* 이미 맡은 직업이 있으면(예: 승급한 시녀) 막힌 직업을 부여받을 때 그 직업을 덮어쓰지 않는다 */
@@ -4459,7 +4459,7 @@ const v9run=(id,w,cond,mk,o)=>v7X(id,'run',w,cond,mk,o);
    마누스 직업(occ) → 현재 P.job: herder·farmer·household → 'herder'(또는 직업 없는 여성), chief → 'lord', katun → 'lady',
    warrior → 'soldier', scribe·official → 'admin', interp → 'interp', merchant → 'merchant', artisan → 'artisan', tutor → 'tutor'.
    장면 제목·본문·선택지·결과 문장은 마누스 원문 그대로이며 효과 수치도 같다. */
-const v9PLAIN=P=>!['soldier','admin','interp','merchant','artisan','tutor'].includes(P.job);
+const v9PLAIN=P=>!['soldier','admin','interp','merchant','artisan','tutor','scholar'].includes(P.job);
 
 /* --- slave_duty (서술, 한 번) : 노예 아이가 열 살이 되어 일을 시작한다 ---
    마누스는 여기서 직업을 'slave'로 바꾸지만, 현재 게임의 노예는 신분(P.status)으로 구분하므로 직업은 건드리지 않는다. */
@@ -10402,6 +10402,12 @@ title();
    - 확인 여부: localStorage 'tengri_updlog_seen'(기존 저장 키와 별도)에 마지막으로 확인한 기록의 id를 저장한다.
      id 가 그보다 큰 기록이 있으면 NEW 를 보여 준다. 저장소를 못 쓰는 환경에서는 새로고침 전까지만 유지된다. */
 const UPDATE_LOG=[
+  {id:'2027/01/02',date:'2027/01/02',title:'1/2 업데이트',sections:[
+    {h:'새로운 콘텐츠',items:[
+      '부부 갈등과 화해 이벤트 추가',
+      '학자 진로 추가'
+    ]}
+  ]},
   {id:'2026/12/29',date:'2026/12/29',title:'12/29 업데이트',sections:[
     {h:'새로운 콘텐츠',items:[
       '형의 분가 사건 추가',
@@ -21285,4 +21291,256 @@ const v132mkB=P=>{const {q,w}=v132who(P);const nm=nomadHome(P);
     return h;
   };
 }
+/* ===== v135: 부부 갈등과 화해 — 새 모듈(156 뒤, tail 앞). 장면 5개(갈등 3·화해 2). 기존 파일·일반 사건 후보·가중치·확률·난수 흐름·저장 형식은 바꾸지 않는다 =====
+   데이터: 기존 가정 화목 P.harmony(0~100, 기본 50)만 바꾼다. 새 저장 필드·표식 없음. 쿨다운·기록은 P.cd 키만 쓴다.
+   키: 'cpc_'+배우자식별해시(갈등 쿨다운, 값=갈등이 난 해+10) / 'cpr_'+배우자식별해시(화해 쿨다운, 값=화해가 난 해+6).
+       배우자식별해시 = 배우자의 이름·성별·출신·부족·신분(rank)으로 만든 값. 재혼하면 키가 달라져 이전 배우자의 갈등·화해 기록이 이어지지 않는다.
+   발동(v130·v132 방식): pickGeneric 을 감싸, 기존 일반 사건 추첨 결과가 없는 해에만 별도로 시도한다. 일반 사건 후보 목록·가중치·추첨(wpick)은 손대지 않는다.
+     Math.random 을 쓰지 않고 연도·나이·이름·출생·부모 이름·배우자 이름으로 만든 결정론적 해시(v135u)로 시도 판정·장면 선택·중재자·처세 판정을 정한다.
+     같은 해에 먼저 화해를 시도하고, 장면이 없으면 갈등을 시도한다. 부모의 바람(v130)·꾸중(v132)이 먼저 장면을 만든 해에는 시도하지 않는다(이미 g 가 있다).
+   공통 제외: 신분 free 아님·사망·임신 중·출정 중·22세 미만·60세 초과·배우자가 곁에 없음(spHome 거짓)·약탈혼 배우자·아내 약탈 진행 중(wr)·살아 있는 다른 부인·flags.raided·열린 P.sep·늦은 임신 처리 중(latePreg.state==='found')·
+     혼인 기록(로그)이 있고 2년 미만.
+   갈등: 시도 확률 0.15, 쿨다운 10년, 화목 40 이하이면 시도하지 않는다. 종류는 해당되는 것(A 재물·B 비운 날들·C 아이) 중 해시로 고른다.
+     B 는 최근 1~3년 안에 내가 2년 이상 출정에서 돌아왔거나(awayEnd, 포로 제외) 배우자가 1년 이상 집을 비웠다가 돌아왔을 때(absentEnd), 혼인 이후일 때만. C 는 3~13세 자녀가 곁에 있을 때만.
+   화해: 시도 확률 0.30, 쿨다운 6년. 같은 배우자와의 갈등 뒤 1~8년 이내이고 화목 49 이하일 때만(화목 40 이하에서도 허용). 어른의 한마디(D)와 식어 가는 화덕/화로(E)는 해시로 절반씩. 화해는 필수가 아니다.
+   효과는 화목뿐이다(A: +2 / 성공 +1·실패 −3 / −1, B(내가 귀환): +2 / 성공 +2·실패 −2 / −2, B(배우자 귀환): +2 / 성공 +1·실패 −3 / −1, C: +1 / +1 / −3, D: +3 / −2 / 0, E: 성공 +5·실패 −1 / +3 / −1).
+   처세 판정은 v7odds(['social'],.35,140) 와 해시값 비교다. 몽골·유목 풍습을 사실로 단정하지 않는 일반 가정 장면이다. */
+const V135_C=0.15,V135_R=0.30,V135_FLOOR=40;
+const v135hv=P=>typeof P.harmony==='number'?P.harmony:50;
+const v135hm=(P,d)=>{P.harmony=clamp(v135hv(P)+d);};
+const v135hs=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h>>>0;};
+const v135key=P=>{const s=P.spouse;return v135hs([s.name||'',s.female?1:0,s.origin||'',s.tribe||'',typeof s.rank==='number'?s.rank:''].join('/')).toString(36);};
+const v135kC=P=>'cpc_'+v135key(P),v135kR=P=>'cpr_'+v135key(P);
+const v135u=(P,salt)=>{let h=2166136261>>>0;const s=P.year+'|'+P.age+'|'+[P.name||'',P.born,P.female?1:0,P.birthTribe||'',P.birthClan||'',P.father&&P.father.name||'',P.mother&&P.mother.name||'',P.spouse&&P.spouse.name||''].join('/')+'|'+salt;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}h^=h>>>16;h=Math.imul(h,2246822507)>>>0;h^=h>>>13;h=Math.imul(h,3266489909)>>>0;h^=h>>>16;return (h>>>0)/4294967296;};
+const v135wedY=P=>{const nm=P.spouse.name;let y=null;(P.log||[]).forEach(l=>{if(l&&typeof l.t==='string'&&l.y!=null&&l.t.indexOf(nm)>=0&&/혼인|재혼|맞이/.test(l.t)&&(y===null||l.y<y))y=l.y;});return y;};
+const v135ok=P=>{
+  if(!P||P.dead||P.status!=='free'||P.gest||awayOn(P)||P.age<22||P.age>60||!spHome(P))return false;
+  const sp=P.spouse;
+  if(sp.origin==='약탈혼'||sp.hidden||(sp.wr&&sp.wr.st&&sp.wr.st!=='end'))return false;
+  if((P.cowives||[]).some(w=>w&&w.alive))return false;
+  if(P.flags&&P.flags.raided)return false;
+  if((P.sep||[]).some(e=>e&&e.open))return false;
+  if(P.latePreg&&P.latePreg.state==='found')return false;
+  const y=v135wedY(P);if(y!==null&&P.year-y<2)return false;
+  return true;
+};
+const v135nm=P=>nomadHome(P);
+const v135away=P=>{const wy=v135wedY(P);const a=P.flags&&P.flags.awayEnd;
+  if(a&&typeof a.y==='number'&&typeof a.since==='number'&&String(a.bad||'').indexOf('captive')<0&&P.year-a.y>=1&&P.year-a.y<=3&&a.y-a.since>=2&&(wy===null||a.y>=wy))return 'me';
+  const e=P.spouse.absentEnd;
+  if(e&&typeof e.year==='number'&&typeof e.since==='number'&&P.year-e.year>=1&&P.year-e.year<=3&&e.year-e.since>=1&&(wy===null||e.year>=wy))return 'sp';
+  return null;};
+const v135kid=P=>{const L=(P.kids||[]).filter(k=>k&&k.alive&&k.age>=3&&k.age<=13&&!k.away&&!k.lost&&!k.apart&&!k.wed);return L.length?L[Math.floor(v135u(P,'kid')*L.length)]:null;};
+const v135roll=P=>v135u(P,'roll')<v7odds(['social'],.35,140);
+const v135med=P=>{
+  if(!(P.female&&marriedOut(P))){
+    const L=[P.father,P.mother].filter(q=>kinHere(q));
+    if(L.length){const q=L[Math.floor(v135u(P,'med')*L.length)];return {k:'par',nm:(q===P.father?'아버지 ':'어머니 ')+q.name};}
+    const S=(P.sibs||[]).filter(s=>sibReach(s)&&s.older);
+    if(S.length){const s=S[Math.floor(v135u(P,'med')*S.length)];return {k:'sib',nm:sibWord(s)+' '+s.name};}
+  }
+  return {k:'nb',nm:v135nm(P)?'이웃 천막의 나이 든 어른':'이웃의 나이 든 어른'};
+};
+const v135mkA=P=>v7sc('말이 엇갈린 저녁',`한 해 일을 마치고 나니 남은 것이 조금 생겼다. {sp}은(는) 이웃에게 빌려 준 몫부터 받아 두자고 하고, {me}은(는) ${v135nm(P)?'가축을 늘리는':'살림을 고치는'} 데 쓰자고 한다.`,[
+  {t:'{sp}의 뜻대로 한다',sub:'내 뜻을 접는다',fn:()=>{v135hm(P,2);return '{me}은(는) 한 걸음 물러섰다. {sp}은(는) 말없이 고개를 끄덕였고, 그 밤은 조용히 지나갔다.';}},
+  {t:'내 뜻을 끝까지 말한다',sub:'말솜씨에 달렸다',fn:()=>{if(v135roll(P)){v135hm(P,1);return '{me}이(가) 까닭을 차근차근 이야기하자 {sp}도 절반은 고개를 끄덕였다. 몫을 반씩 나누기로 했다.';}v135hm(P,-3);return '말이 길어지다 보니 목소리가 거칠어졌다. {sp}은(는) 입을 다문 채 등을 돌렸다.';}},
+  {t:'결정을 다음으로 미룬다',sub:'서먹함이 남을 수 있다',fn:()=>{v135hm(P,-1);return '끝내 아무것도 정하지 못한 채 자리를 털고 일어났다. 하지 못한 말이 서로의 가슴에 남았다.';}}
+],'가족');
+const v135mkB=(P,who)=>{who=who||v135away(P)||'me';const h=v135nm(P)?'천막':'집';
+  if(who==='me')return v7sc(`${h}을 비운 날들`,`긴 걸음에서 돌아온 지 얼마 되지 않았다. {sp}은(는) ${h}을 홀로 지켜 온 날들을 입 밖에 내지 않았지만, 반기는 얼굴에도 어딘가 굳은 데가 남아 있었다.`,[
+    {t:'홀로 지킨 수고를 먼저 헤아린다',sub:'마음을 알아준다',fn:()=>{v135hm(P,2);return '{me}이(가) 고생했다고 낮게 말하자 {sp}은(는) 한참 말이 없다가 고개를 끄덕였다. 그날 밤은 오래 이야기를 나누었다.';}},
+    {t:'돌아오지 못한 사정을 풀어 놓는다',sub:'말솜씨에 달렸다',fn:()=>{if(v135roll(P)){v135hm(P,2);return '{me}이(가) 그동안의 사정을 하나하나 말하자 {sp}의 표정이 조금씩 풀렸다.';}v135hm(P,-2);return '사정을 늘어놓는 말이 변명처럼 들렸는지 {sp}은(는) 입을 다물어 버렸다.';}},
+    {t:'말없이 짐만 푼다',sub:'서먹함이 남을 수 있다',fn:()=>{v135hm(P,-2);return '{me}은(는) 아무 말도 하지 않고 짐을 풀었다. {sp}도 묻지 않았고, 그 침묵이 며칠을 갔다.';}}
+  ],'가족');
+  return v7sc(`${h}을 비운 날들`,`오래 ${h}을 비웠던 {sp}이(가) 돌아온 지 얼마 되지 않았다. 반가운 마음과 달리, 홀로 견딘 날들에 대한 서운한 말이 {me}의 입에서 먼저 나오려 한다.`,[
+    {t:'서운함을 눌러 두고 먼저 반긴다',sub:'마음을 삼킨다',fn:()=>{v135hm(P,2);return '{me}은(는) 하려던 말을 삼키고 따뜻한 국부터 내밀었다. {sp}은(는) 미안한 낯으로 그릇을 받았다.';}},
+    {t:'서운했던 마음을 그대로 말한다',sub:'말솜씨에 달렸다',fn:()=>{if(v135roll(P)){v135hm(P,1);return '{me}의 말을 끝까지 들은 {sp}은(는) 미안하다고 했다. 서운함이 다 가신 것은 아니었으나 말은 오고 갔다.';}v135hm(P,-3);return '말끝이 날카로워지자 {sp}도 지지 않고 맞받았다. 돌아온 날의 기쁨은 어디론가 사라졌다.';}},
+    {t:'말없이 밥상만 차려 낸다',sub:'서먹함이 남을 수 있다',fn:()=>{v135hm(P,-1);return '{me}은(는) 밥상만 차려 놓고 입을 열지 않았다. {sp}도 조심스레 수저를 들었다.';}}
+  ],'가족');
+};
+const v135mkC=(P,kid)=>{kid=kid||v135kid(P);if(!kid)return null;
+  return v7sc('아이를 두고',`${kid.name}이(가) 맡은 일을 또 그르쳤다. {sp}은(는) 이번에는 엄히 가르쳐야 한다고 하고, {me}은(는) 아직 어리니 두고 보자고 한다.`,[
+    {t:'{sp}의 뜻대로 엄히 가르친다',sub:'내 뜻을 접는다',fn:()=>{v135hm(P,1);return '{me}은(는) 마음에 걸렸지만 {sp}의 뜻을 따랐다. 아이는 눈물을 삼키며 고개를 숙였다. {sp}은(는) 그날 저녁 조금 누그러져 있었다.';}},
+    {t:'아이 앞에서는 말을 아끼자고 한다',sub:'뜻은 나중에 맞춘다',fn:()=>{v135hm(P,1);return '{me}이(가) 나중에 이야기하자고 하자 {sp}도 입을 다물었다. 아이는 그제야 숨을 돌렸다.';}},
+    {t:'그 자리에서 아이를 감싸고 나선다',sub:'언성이 높아질 수 있다',fn:()=>{v135hm(P,-3);return '{me}이(가) 아이를 감싸자 {sp}의 목소리가 높아졌다. 아이는 겁먹은 얼굴로 두 사람을 번갈아 바라보았다.';}}
+  ],'가족');
+};
+const v135mkD=(P,m)=>{m=m||v135med(P);const h=v135nm(P)?'천막':'집';const who=m.k==='nb'?'그 어른':m.nm;
+  return v7sc('어른의 한마디',`요즈음 {me}과(와) {sp} 사이가 서먹한 것을 ${m.nm}이(가) 알아챘다. 어느 저녁 ${who}은(는) 두 사람을 불러 앉히고 말했다. "한 ${h}에서 살면서 서로 눈을 피하면 풀 길만 멀어진다."`,[
+    {t:'귀 기울여 듣고 먼저 사과한다',sub:'마음을 낮춘다',fn:()=>{v135hm(P,3);return `{me}이(가) 먼저 고개를 숙이자 {sp}도 굳었던 얼굴을 풀었다. ${who}은(는) 두 사람의 손을 한 번씩 두드려 주었다.`;}},
+    {t:'{sp}의 잘못을 짚는다',sub:'서운함이 앞선다',fn:()=>{v135hm(P,-2);return `${who}은(는) 난처한 낯으로 입을 다물었다. {sp}의 얼굴도 굳어, 자리가 오히려 더 무거워졌다.`;}},
+    {t:'고맙다고만 하고 물러난다',sub:'속은 닫아 둔다',fn:()=>`{me}은(는) 고맙다고만 하고 물러났다. ${who}의 걱정 어린 눈길이 오래 따라왔지만, 두 사람 사이의 찬 기운은 그대로였다.`}
+  ],'가족');
+};
+const v135mkE=P=>{const f=v135nm(P)?'화덕':'화로';
+  return v7sc(`식어 가는 ${f}`,`밤이 깊어 ${f}의 불이 사위어 간다. {sp}도 잠들지 못한 채 곁에 앉아 있다. 한동안 말이 끊긴 사이였다. 오래 눌러 둔 이야기가 목까지 차올랐지만, 누가 먼저 입을 열지 알 수 없었다.`,[
+    {t:'먼저 말을 꺼내 손을 내민다',sub:'말솜씨에 달렸다',fn:()=>{if(v135roll(P)){v135hm(P,5);return '{me}이(가) 먼저 입을 떼자 {sp}도 눌러 둔 말을 꺼냈다. 불을 다시 돋우며 이야기는 새벽까지 이어졌다.';}v135hm(P,-1);return '{me}의 말이 서툴러 {sp}은(는) 다시 입을 다물었다. 불만 한참 타올랐다.';}},
+    {t:'{sp}의 말을 들어 준다',sub:'귀를 기울인다',fn:()=>{v135hm(P,3);return '{sp}은(는) 한참 만에 입을 열었다. {me}은(는) 끼어들지 않고 끝까지 들었다. 이야기가 끝나자 {sp}의 어깨에서 힘이 빠졌다.';}},
+    {t:'내일 아침으로 미룬다',sub:'서먹함이 이어질 수 있다',fn:()=>{v135hm(P,-1);return '{me}은(는) 내일 하자며 자리에 누웠다. 이튿날 아침에도 그 이야기는 꺼내지 못했다.';}}
+  ],'가족');
+};
+const v135try=P=>{
+  if(!v135ok(P))return null;P.cd=P.cd||{};
+  const kc=v135kC(P),kr=v135kR(P);
+  const cy=typeof P.cd[kc]==='number'?P.cd[kc]-10:null;
+  if(cy!==null&&P.year>cy&&P.year<=cy+8&&v135hv(P)<=49&&!((P.cd[kr]||0)>P.year)&&v135u(P,'fireR')<V135_R){
+    const s=v135u(P,'kindR')<0.5?v135mkD(P):v135mkE(P);if(s){P.cd[kr]=P.year+6;return s;}}
+  if(v135hv(P)>V135_FLOOR&&!((P.cd[kc]||0)>P.year)&&v135u(P,'fireC')<V135_C){
+    const L=['A'];if(v135away(P))L.push('B');if(v135kid(P))L.push('C');
+    const k=L[Math.floor(v135u(P,'kind')*L.length)];const s=k==='A'?v135mkA(P):k==='B'?v135mkB(P):v135mkC(P);if(s){P.cd[kc]=P.year+10;return s;}}
+  return null;
+};
+(function(){const g0=pickGeneric;pickGeneric=function(){const g=g0.apply(this,arguments);if(g)return g;try{
+  if(!P||P.away)return g;
+  const s=v135try(P);return s||g;}catch(e){return g;}};})();
+/* ===== v136: 이자자를 받은 제자 · 스승의 자리 — 새 모듈(157 뒤, tail 앞). 장면 2개. 기존 파일·일반 사건 후보·가중치·확률·난수 흐름·직업 공식·직함·묘비명·저장 형식은 바꾸지 않는다 =====
+   새 저장 필드·표식 없음(직업 scholar 는 159 모듈이 정의). 기록은 기존 G.feed(결정된 장면의 제목·선택 문구·연도), 쿨다운은 P.cd 키만 쓴다.
+   키: 'ijz_a'(이자자 장면을 낸 해+99) / 'ijz_s'(스승의 자리를 낸 해+99).
+   발동(v130·v132·v135 방식): pickGeneric 을 감싸, 기존 일반 사건 추첨 결과가 없는 해에만 별도로 시도한다. 시도 판정은 Math.random 을 쓰지 않는 결정론적 해시다.
+   이자자를 받은 제자: 무슬림·자유·20~55세·평시·출정/임신 중 아님. 「마드라사의 학자」·「마드라사의 문」 결정 기록이 2년 이상 전에 있고 지식 45 이상(기록이 없으면 지식 60 이상). 해마다 해시 10%. 한 삶에 한 번.
+   스승의 자리: 이자자에서 ②(스승 곁에 남아 더 배운다)를 고른 G.feed 기록이 있을 때만. 예정 연도 = 기록 연도 + 3~8년(고정 해시), 기록 연도 + 14년까지 기다린다. 자유·평시·66세 이하. 한 삶에 한 번(P.cd + G.feed 확인).
+   직업: 남성이며 (직업 없음 | 0~1단계이면서 그 단계 수입이 학자 같은 단계 수입 이하인 직업)일 때만 ①강의 성공·②연구 성공 시 setJob('scholar', 기존 단계 유지: 무직·0단계→0, 1단계→1). 2단계 이상·수입이 더 높은 직업·여성은 직업·단계·수입을 바꾸지 않는다. 신분형·기존 직업 tutor·lord·lady·katun·guregen(과 이미 scholar)은 전환하지 않는다.
+   G.feed 는 최근 260건만 저장되므로 그보다 오래된 ② 기록은 후속이 불발된다(의도). 이자자 기록이 없는 기존 세이브에서는 스승의 자리가 나오지 않는다. */
+const V136_T1='이자자를 받은 제자',V136_T2='스승의 자리',V136_PICK2='스승 곁에 남아 더 배운다',V136_CAP=14,V136_P=0.10;
+const v136hs=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h>>>0;};
+const v136id=P=>[P.name||'',P.born,P.female?1:0,P.birthTribe||'',P.birthClan||'',P.father&&P.father.name||'',P.mother&&P.mother.name||''].join('|');
+const v136u=(P,salt)=>v136hs(P.year+'|'+P.age+'|'+v136id(P)+'|'+salt)/4294967296;   /* 해마다 달라지는 판정용 */
+const v136u0=(P,salt)=>v136hs(v136id(P)+'|'+salt)/4294967296;                        /* 연·나이 없는 고정값(예정 연도용) */
+const v136feed=(t)=>(G.feed||[]).filter(e=>e&&e.k==='event'&&e.title===t);
+const V136_NOCONV=['tutor','scholar','lord','lady','katun','guregen'];   /* 전환하지 않는 직업 키(JOBS 의 실제 키) */
+function v136canConv(P){
+  if(P.female||V136_NOCONV.indexOf(P.job)>=0)return false;
+  if(!P.job)return true;
+  const J=JOBS[P.job];if(!J)return false;
+  const lv=P.lv||0;if(lv>1)return false;
+  return J.inc[Math.min(lv,J.inc.length-1)]<=JOBS.scholar.inc[lv];
+}
+function v136conv(P){const lv=P.job?(P.lv||0):0;setJob('scholar',lv);addLog(titles(P,'scholar')[lv]+'(으)로 새 길을 걷기 시작했다.');return lv;}
+function v136kind(P){return P.female?'fem':P.job==='tutor'?'tutor':P.job==='scholar'?'sch':v136canConv(P)?'conv':'keep';}
+function v136teachWin(P,lead){
+  const k=v136kind(P);
+  if(k==='conv'){const lv=v136conv(P);return lead+(lv>=1?' 배우러 오는 이가 하나둘 늘어, {me}은(는) 마드라사에서 학문을 이어 가는 학자가 되었다.':' 배우러 오는 이가 하나둘 늘어, {me}은(는) 배움을 잇는 학자가 되었다.');}
+  if(k==='sch')return lead+((P.lv||0)>=1?' {me}은(는) 마드라사에서 더 많은 제자를 가르치며 학문을 이어 갔다.':' 배우러 오는 이가 하나둘 늘어 {me}의 배움의 자리가 조금씩 넓어졌다.');
+  if(k==='tutor')return lead+' 제자가 더 늘어 {me}의 글방은 한층 북적였다.';
+  if(k==='fem')return lead+' {me}은(는) 집으로 찾아온 이웃의 여인들과 아이들에게 배운 대목을 풀어 주었다. 소문을 듣고 배우러 오는 이가 하나둘 늘었다.';
+  return lead+' {me}은(는) 하던 일은 그대로 두고, 일을 마친 저녁마다 배우러 오는 이들을 가르쳤다.';
+}
+function v136mkIjaza(P){
+  return v7sc(V136_T1,'오랫동안 스승을 찾아 배운 끝에, 마침내 다른 이에게도 학문을 가르쳐도 좋다는 허락을 받았다.',[
+    {t:'스승의 인정을 받고 강의를 맡는다',sub:'명성이 오르나 실수하면 체면이 상한다',fn:()=>{
+      if(v7roll(v7odds(['know','wit'],.35,300))){const t=v136teachWin(P,'{me}은(는) 몇 사람 앞에서 배운 대목을 풀어 주었다. 끝날 무렵 질문이 이어졌다.');fx({fame:ri(3,5),know:2,wealth:ri(1,3)});return t;}
+      fx({fame:-1,know:1,wit:1});return '어려운 대목에서 학생의 물음에 말문이 막혔다. 스승은 꾸짖지 않고 다음에 다시 해 보라고만 했다.';}},
+    {t:V136_PICK2,sub:'지식이 꾸준히 오른다',fn:()=>{
+      fx({know:ri(4,6),wealth:-ri(1,3)});return '{me}은(는) 아직 이르다며 스승 곁에 남았다. 벌이는 줄었지만 막혔던 대목이 하나씩 풀렸다.';}},
+    {t:'배운 것을 활용할 곳을 찾아 떠난다',sub:'재산이 오를 수 있다',fn:()=>{
+      if(v7roll(v7odds(['social'],.4,160))){fx({wealth:ri(4,8),know:1});return '글과 셈, 법을 아는 사람을 찾는 곳은 많았다. {me}은(는) 계약서를 써 주고 장부를 맞추며 삯을 받았다.';}
+      fx({wealth:ri(1,2),fame:-1});return '일감은 있었으나 삯이 박했다. 인사 없이 떠났다는 말이 스승의 귀에까지 들어갔다.';}}
+  ],'학문');
+}
+function v136mkSeat(P){
+  return v7sc(V136_T2,'스승이 나이가 들어 강의를 이어 갈 사람을 찾는다. 오랫동안 곁에서 배운 당신에게 눈길이 머문다.',[
+    {t:'스승의 자리를 물려받아 가르친다',sub:'제자와 명성이 늘고 공부할 틈은 줄어든다',fn:()=>{
+      if(v7roll(v7odds(['know','wit'],.45,300))){const t=v136teachWin(P,'스승은 옛 자리에 {me}을(를) 앉히고 물러나 앉았다.');fx({fame:ri(3,5),wealth:ri(1,3),wit:1});return t;}
+      fx({fame:-1,know:1,wit:1});return '자리에 앉고 보니 준비한 강의가 뜻대로 풀리지 않았다. 스승은 몇 해 더 곁에서 지켜보겠다고 했다.';}},
+    {t:'자리를 사양하고 연구에 몰두한다',sub:'지식이 크게 오르나 벌이는 줄어든다',fn:()=>{
+      if(v7roll(v7odds(['know'],.4,250))){const cv=v136kind(P)==='conv';fx({know:ri(4,6),fame:ri(2,4),wealth:-ri(0,2)});const cl=cv?v136conv(P):0;return '{me}은(는) 자리를 사양하고 책과 글에 매달렸다. 몇 해 뒤 정리한 글이 동학들 사이에서 돌려 읽혔다.'+(cv?(cl>=1?' {me}은(는) 마드라사에서 학문을 이어 가는 학자가 되었다.':' {me}은(는) 책과 글로 배움을 잇는 학자가 되었다.'):'');}
+      fx({know:ri(2,4),wealth:-ri(1,2)});return '글은 끝내 매듭을 짓지 못했다. 그래도 읽고 따져 본 것은 머리에 남았다.';}},
+    {t:'자리를 동학에게 넘기고 물러난다',sub:'큰 변화는 없다',fn:()=>{
+      fx({know:1,wit:1});return '{me}은(는) 스승께 절하고 자리를 동학에게 넘겼다. 배운 것은 몸에 남았고, 마음은 한결 가벼워졌다.';}}
+  ],'학문');
+}
+function v136ijazaOK(P){
+  if(!P||P.dead||P.religion!=='muslim'||P.status!=='free'||P.away||P.gest||awayOn(P)||P.age<20||P.age>55)return false;
+  if(typeof v50peace==='function'&&!v50peace(P))return false;
+  if(P.cd&&P.cd.ijz_a)return false;
+  if(v136feed(V136_T1).length)return false;
+  const M=(G.feed||[]).filter(e=>e&&e.k==='event'&&(e.title==='마드라사의 학자'||e.title==='마드라사의 문')&&e.y<=P.year-2);
+  return M.length?P.sk.know>=45:P.sk.know>=60;
+}
+function v136seatDue(P){
+  if(!P||P.dead||P.status!=='free'||P.away||P.gest||awayOn(P)||P.age>66)return false;
+  if(typeof v50peace==='function'&&!v50peace(P))return false;
+  if(P.cd&&P.cd.ijz_s)return false;
+  if(v136feed(V136_T2).length)return false;
+  const L=v136feed(V136_T1).filter(e=>e.pick===V136_PICK2);if(!L.length)return false;
+  const y=L[0].y,due=y+3+Math.floor(v136u0(P,'seat'+y)*6);
+  return P.year>=due&&P.year<=y+V136_CAP;
+}
+(function(){const g0=pickGeneric;pickGeneric=function(){const g=g0.apply(this,arguments);if(g)return g;try{
+  if(!P||P.away)return g;
+  if(!P.cd)P.cd={};
+  if(v136seatDue(P)){P.cd.ijz_s=P.year+99;return v136mkSeat(P);}
+  if(v136ijazaOK(P)&&v136u(P,'ijz')<V136_P){P.cd.ijz_a=P.year+99;return v136mkIjaza(P);}
+  return g;}catch(e){return g;}};})();
+/* ===== v137: 학자(scholar) 독립 직업 — 새 모듈(158 뒤, tail 앞) =====
+   독립 직업 scholar 를 JOBS·JOB_DESC·JOBACT·titles·epitaph 에 더한다(049 방식). 기존 직업(tutor 포함)의 이름·수입·승급·이벤트·획득 경로는 건드리지 않는다.
+   획득: 158 의 「이자자를 받은 제자」①·「스승의 자리」①② 성공 시 setJob('scholar',0) (남성·직업 없음/0단계 저소득 직업만. 여성·높은 직업·귀족·스승은 직업 유지). 진로 정기 제안(eligible)에는 넣지 않는다.
+   함께 바뀌는 기존 파일: 011 FEMALE_BAR 에 'scholar' 추가(여성 직업 제한), 019 v9PLAIN 목록에 'scholar' 추가(유목민 계절 사건 제외). 그 밖의 직업 변경 규칙(관직 임명 등)은 그대로.
+   새 저장 필드 없음: 직업 값 P.job='scholar' 하나만 새 값이다. 여성의 학문 활동은 기존 G.feed 기록(이자자·스승의 자리 선택)으로 판정한다.
+   새 사건 3종(학생의 물음·귀한 사본·동학의 토론)은 학자 직업 전용이고, 여성 전용 「집 안의 강독」과 일상 지문은 조건이 맞는 삶에만 나온다. */
+JOBS.scholar={name:'학자',key:['know','wit'],max:3,inc:[1,3,5,7]};
+JOB_DESC.scholar='마드라사와 서재에서 책을 읽고 제자를 가르친다';
+JOBACT.scholar=['사본을 읽고 제자를 가르친다',['know','wit']];
+{
+  const tt=titles;
+  titles=function(P,job){
+    if(job==='scholar')return ['배움을 잇는 이','마드라사의 학자','이름난 학자','대학자'];
+    return tt(P,job);
+  };
+}
+{
+  const e0=epitaph;
+  epitaph=function(){
+    if(P&&P.peakJob==='scholar'&&!(P.flags&&P.flags.khan)){
+      if(P.peakLv>=3)return '학문으로 이름을 남긴 대학자';
+      if(P.peakLv>=2)return '많은 제자를 길러 낸 학자';
+      if(P.peakLv>=1)return '책과 가르침으로 살아간 사람';
+    }
+    return e0();
+  };
+}
+const v137sch=P=>!!P&&P.job==='scholar'&&P.status==='free'&&!P.female&&!P.dead&&P.age>=15;
+/* 여성의 학문 활동: 이자자·스승의 자리에서 가르침·연구를 고른 기록이 있을 때(직업은 주지 않는다) */
+const V137_PK=['스승의 인정을 받고 강의를 맡는다','스승 곁에 남아 더 배운다','스승의 자리를 물려받아 가르친다','자리를 사양하고 연구에 몰두한다'];
+const v137rec=()=>(G.feed||[]).some(e=>e&&e.k==='event'&&(e.title==='이자자를 받은 제자'||e.title==='스승의 자리')&&V137_PK.indexOf(e.pick)>=0);
+const v137fem=P=>!!P&&P.female&&P.status==='free'&&!P.dead&&P.age>=20&&v137rec();
+
+/* ── 일상 지문 ── */
+V7POOLS.push(
+ ['v137_sch_daily',v137sch,1.3,[
+  '해 뜰 무렵 서재에 앉아 오늘 읽어 줄 대목을 다시 훑었다. 같은 구절을 몇 해째 읽어도 읽을 때마다 물을 곳이 새로 생겼다.',
+  '학생 하나가 한 줄을 두고 한참을 되물었다. {me}은(는) 대답 대신 스승에게서 들은 옛 주석을 꺼내 함께 읽었다.',
+  '귀한 사본을 빌려 온 날에는 밤이 짧았다. 글씨가 흐린 곳은 다른 사본과 맞대어 한 자씩 확인했다.',
+  '강의가 끝나면 남은 학생들이 뜰에 둘러앉아 오래 토론했다. 해가 기울면 누구의 말이 옳았는지보다 무엇을 배웠는지가 남았다.',
+  '동학이 찾아와 서로의 글을 바꿔 읽었다. 칭찬은 짧고 지적은 길었다. 돌아가는 길은 오히려 가벼웠다.']],
+ ['v137_sch_lv2',P=>v137sch(P)&&P.lv>=2,0.9,[
+  '이름이 알려지자 다른 도시에서 제자들이 찾아왔다. 방 한 칸을 더 빌려야 했지만, 배우러 온 이에게 빈손으로 돌아가라고는 할 수 없었다.',
+  '예전 제자가 다른 곳에서 강의를 맡았다는 소식이 닿았다. {me}은(는) 그 편지를 두 번 읽고 서랍에 넣었다.']],
+ ['v137_fem_daily',v137fem,1.2,[
+  '안채 마루에 이웃 여인들이 둘러앉았다. {me}은(는) 스승에게 받은 대목을 한 줄씩 풀어 읽어 주었고, 아이들은 마루 끝에서 따라 외웠다.',
+  '찾아온 이웃의 딸이 글자를 더듬더듬 짚었다. {me}은(는) 그 손가락 끝에서 오래전 자신이 배우던 모습을 보았다.',
+  '집안일이 끝난 뒤 사본을 베끼는 일이 저녁의 몫이 되었다. 공방에 맡길 삯을 아끼려는 것이기도 했고, 한 번 더 읽으려는 것이기도 했다.']]
+);
+
+/* ── 학자 전용 사건 ── */
+v9ask('v137_q',1.0,P=>v137sch(P)&&P.age>=20,P=>v7sc('학생의 물음','강의를 마치자 학생 하나가 남아 스승도 쉽게 답하지 못할 물음을 던졌다. 주위의 눈이 {me}에게 모였다.',[
+  {t:'아는 만큼 바로 답한다',sub:'아는 것이 곧 평판',fn:()=>{if(v7roll(v7odds(['know','wit'],.45,300))){fx({fame:3,know:1});return '{me}의 답에 학생은 고개를 끄덕였다. 이튿날 그 물음이 다른 반 학생들 입에도 올랐다.';}fx({fame:-2,wit:1});return '답을 서두르다 앞뒤가 어긋났다. 학생은 공손히 물러났지만 그 일은 오래 기억되었다.';}},
+  {t:'함께 찾아보자고 한다',sub:'신중, 배움이 남는다',fn:()=>{fx({know:2});return '{me}은(는) 모른다고 인정하고 함께 사본을 뒤지자고 했다. 사흘 뒤 둘은 다른 풀이를 찾아냈다.';}},
+  {t:'다음 강의로 미룬다',sub:'안전, 체면이 조금 상한다',fn:()=>{fx({fame:-1,know:1});return '다음 강의 때 답하겠다고 했다. 그날 밤 {me}은(는) 잠을 설치며 책을 뒤졌다.';}}
+],'학문'),{cool:5});
+v9ask('v137_copy',0.9,P=>v137sch(P)&&P.age>=20,P=>v7sc('귀한 사본','멀리서 온 상인이 오래된 사본을 들고 와 값을 부른다. 글씨가 고르고 주석이 풍부해, 강의에 쓰면 큰 도움이 될 것이다.',[
+  {t:'큰돈을 들여 산다',sub:'재산이 줄고 지식이 오른다',fn:()=>{fx({wealth:-ri(3,5),know:3,fame:1});return '{me}은(는) 한동안 살림을 졸라매어 사본 값을 치렀다. 그 책은 곧 강의의 중심이 되었다.';}},
+  {t:'빌려서 베낀다',sub:'시간이 들고 지식이 조금 오른다',fn:()=>{if(v7roll(v7odds(['know'],.5,250))){fx({know:2,wealth:-1});return '밤마다 한 장씩 옮겨 쓰며 주석의 뜻을 새겼다. 끝내고 나니 책은 반쯤 머릿속에 들어와 있었다.';}fx({know:1,hp:-1});return '베끼다 눈이 상했다. 그래도 몇 장은 온전히 남았다.';}},
+  {t:'값이 맞지 않아 돌려보낸다',sub:'변화 없음',fn:()=>{return '{me}은(는) 아쉬움을 누르고 사본을 돌려보냈다. 상인은 다른 서재를 찾아 떠났다.';}}
+],'학문'),{cool:6});
+v9ask('v137_debate',0.9,P=>v137sch(P)&&P.age>=25&&P.lv>=1,P=>v7sc('동학의 토론','다른 강의의 학자가 공개 토론을 청해 왔다. 주제는 오래된 쟁점이고, 이기든 지든 이름이 오르내릴 것이다.',[
+  {t:'토론에 나선다',sub:'명성이 크게 오르내린다',fn:()=>{if(v7roll(v7odds(['know','wit'],.4,280))){fx({fame:ri(4,6),know:2});return '{me}은(는) 상대의 논거를 하나씩 짚으며 차분히 말했다. 토론이 끝나자 상대가 먼저 손을 내밀었다.';}fx({fame:-ri(2,3),know:1});return '상대가 준비한 사본에서 허를 찔렸다. 자리를 뜨며 {me}은(는) 다음에는 더 준비하겠다고 다짐했다.';}},
+  {t:'글로 답을 적어 보낸다',sub:'신중, 평판은 조금',fn:()=>{fx({fame:1,know:2});return '{me}은(는) 논거를 글로 정리해 보냈다. 직접 맞서지 않았지만 글은 돌려 읽혔다.';}},
+  {t:'정중히 사양한다',sub:'안전',fn:()=>{fx({wit:1});return '{me}은(는) 정중히 청을 물리쳤다. 체면은 지켰으나 어떤 이는 피했다고 수군거렸다.';}}
+],'학문'),{cool:8});
+v9ask('v137_home',1.0,P=>v137fem(P),P=>v7sc('집 안의 강독','이웃 여인들이 사본 한 권을 가지고 와 읽어 달라고 청한다. 모이는 곳은 집 안 마루뿐이고, 삯을 정해 주는 사람은 없다.',[
+  {t:'정해진 날을 잡아 꾸준히 모인다',sub:'명성과 지식이 조금씩 오른다',fn:()=>{fx({fame:2,know:2});return '{me}은(는) 한 달에 두 번 모임을 열었다. 모임은 이웃에서 이웃으로 소문이 났고 찾아오는 이가 늘었다.';}},
+  {t:'사본을 베껴 나누어 준다',sub:'수고와 재산이 든다',fn:()=>{fx({wealth:-2,fame:2,know:1});return '{me}은(는) 여러 권을 베껴 집집마다 돌렸다. 종이 값이 들었지만 글이 멀리 퍼졌다.';}},
+  {t:'집안일에 밀려 모임을 줄인다',sub:'변화 작음',fn:()=>{fx({know:1});return '집안일이 늘어 모임은 드문드문해졌다. 그래도 책은 머리맡에서 떠나지 않았다.';}}
+],'학문'),{cool:6});
 </script>
